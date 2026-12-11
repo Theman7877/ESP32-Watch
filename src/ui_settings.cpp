@@ -351,6 +351,21 @@ static void build_list() {
   row(146, "Date",       b, page_date, 60);
   row(214, "Brightness", c, page_brightness, 60);
   row(282, "Sound",      d, page_sound, 60);
+  {                                                       // quick on/off switch right in the list
+    lv_obj_t* r = lv_obj_get_child(tileRef, -1);
+    lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
+    lv_obj_t* sw = lv_switch_create(r);
+    lv_obj_set_size(sw, 60, 32);
+    lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -46, 0);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(0x3A3F4D), 0);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(0x2E9E5B), (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (psettings.soundOn) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(sw, [](lv_event_t* e) {
+      psettings.soundOn = lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED) ? 1 : 0;
+      pet_settings_save();
+    }, LV_EVENT_VALUE_CHANGED, NULL);
+  }
   row(350, "Pets",       e, page_pets, 60);
 }
 

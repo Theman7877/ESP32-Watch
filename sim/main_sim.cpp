@@ -139,6 +139,7 @@ int main(int argc, char** argv) {
   } else if (sc == "setpages") {
     sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); psettings.schoolOn = 1; ui_start(); run(600);
     go(4); shot(N(out, "list").c_str());
+    tap(340, 312); printf("sound after switch tap=%d\n", psettings.soundOn); shot(N(out, "listoff").c_str()); tap(340, 312);
     tap(205, 384); shot(N(out, "pets").c_str());           // Pets
     tap(205, 119); shot(N(out, "sleep").c_str());          // Sleep
     tap(355, 245); tap(355, 245); tap(260, 245); shot(N(out, "sleep2").c_str());   // bedtime +, hours
