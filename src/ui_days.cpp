@@ -42,8 +42,16 @@ static int collect(Item* out, int max) {
     if (d >= 0) add(e->name, d, e->type);
   }
   for (int i = 1; i < n; i++) { Item k = out[i]; int j = i - 1; while (j >= 0 && out[j].days > k.days) { out[j + 1] = out[j]; j--; } out[j + 1] = k; }
-  int cap = days_count();                                   // only the next few
-  return n < cap ? n : cap;
+  int cap = days_count();                                   // only the next few, but every chosen type gets its soonest first
+  static Item tmp[EVENTS_MAX + PRESET_COUNT];
+  bool take[EVENTS_MAX + PRESET_COUNT] = {false};
+  uint8_t seen = 0; int taken = 0;
+  for (int i = 0; i < n && taken < cap; i++) if (!(seen & (1 << out[i].type))) { seen |= (uint8_t)(1 << out[i].type); take[i] = true; taken++; }
+  for (int i = 0; i < n && taken < cap; i++) if (!take[i]) { take[i] = true; taken++; }
+  int m = 0;
+  for (int i = 0; i < n; i++) if (take[i]) tmp[m++] = out[i];   // still soonest first
+  memcpy(out, tmp, m * sizeof(Item));
+  return m;
 }
 
 static void on_gear(lv_event_t*) { page_config(); }
