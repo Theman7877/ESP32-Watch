@@ -79,9 +79,8 @@ static void show_day(int y, int m, int d) {
   else if (diff > 0) snprintf(rel, sizeof rel, "In %d days", diff);
   else snprintf(rel, sizeof rel, "%d days ago", -diff);
   int doy = dayOfYear(y, m, d), total = leap(y) ? 366 : 365;
-  int jan1 = dow(y, 1, 1);
-  int len = snprintf(body, sizeof body, "%d %s %d\n%s\nDay %d of %d  |  Week %d  |  %d %s left in the year",
-                     d, MONTH_NAMES[m - 1], y, rel, doy, total, (doy - 1 + jan1) / 7 + 1, total - doy, total - doy == 1 ? "day" : "days");
+  int len = snprintf(body, sizeof body, "%d %s %d\n%s\nDay %d of %d  |  %d %s left in the year",
+                     d, MONTH_NAMES[m - 1], y, rel, doy, total, total - doy, total - doy == 1 ? "day" : "days");
   if (const char* hol = holiday(y, m, d)) len += snprintf(body + len, sizeof body - len, "\n%s", hol);
   if (diff == 0) len += snprintf(body + len, sizeof body - len, "\nSteps so far: %u", (unsigned)hw_steps());
   if (pet.stage != STAGE_NONE) {
@@ -113,21 +112,13 @@ static void show_day(int y, int m, int d) {
   lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_all(card, 14, 0);
   lv_obj_set_style_pad_row(card, 8, 0);
-  ui_label(card, title, &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_16, 0xB4BAC8);
-  lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(b, 300);
-  lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_line_space(b, 6, 0);
-
   cardY = y; cardM = m; cardD = d;
   int idx[8], n = events_on_date(y, m, d, idx, 8);          // calendar events on this day
-  if (n) ui_label(card, "Events", &lv_font_montserrat_16, 0x9AA3B5);
   for (int i = 0; i < n; i++) {
     Event* e = events_at(idx[i]);
     lv_obj_t* row = lv_obj_create(card);
     ui_plain(row);
-    lv_obj_set_size(row, 310, 48);
+    lv_obj_set_size(row, 316, 72);
     lv_obj_set_style_radius(row, 14, 0);
     lv_obj_set_style_bg_color(row, lv_color_hex(0x1E2230), 0);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
@@ -137,16 +128,23 @@ static void show_day(int y, int m, int d) {
     lv_obj_add_event_cb(row, on_event_edit, LV_EVENT_CLICKED, (void*)(intptr_t)idx[i]);
     lv_obj_t* bar = lv_obj_create(row);
     ui_plain(bar);
-    lv_obj_set_size(bar, 6, 26);
-    lv_obj_align(bar, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_set_size(bar, 8, 44);
+    lv_obj_align(bar, LV_ALIGN_LEFT_MID, 12, 0);
     lv_obj_set_style_radius(bar, 3, 0);
     lv_obj_set_style_bg_color(bar, lv_color_hex(ev_type_color(e->type)), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_t* nm = ui_label(row, e->name, &lv_font_montserrat_18, 0xFFFFFF);
-    lv_obj_align(nm, LV_ALIGN_LEFT_MID, 26, 0);
+    lv_obj_t* nm = ui_label(row, e->name, strlen(e->name) > 12 ? &lv_font_montserrat_24 : &lv_font_montserrat_32, ev_type_color(e->type));
+    lv_obj_align(nm, LV_ALIGN_LEFT_MID, 30, -10);
     lv_obj_t* ty = ui_label(row, e->type == EV_SCHOOL && e->noSchool ? "No school" : ev_type_name(e->type), &lv_font_montserrat_14, 0x8A91A0);
-    lv_obj_align(ty, LV_ALIGN_RIGHT_MID, -12, 0);
+    lv_obj_align(ty, LV_ALIGN_LEFT_MID, 30, 20);
   }
+  ui_label(card, title, n ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0xFFFFFF);
+  lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_16, 0xB4BAC8);
+  lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(b, 300);
+  lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_line_space(b, 6, 0);
+
   if (events_count() < EVENTS_MAX) {
     lv_obj_t* a = ui_button(card, "+  Add event", 310, 48, 0x2E5CB8, on_event_add);
     (void)a;
