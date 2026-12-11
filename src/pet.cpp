@@ -93,9 +93,10 @@ void pet_tick(uint32_t now) {
     if (pet.sleeping) { float floor = v < NIGHT_FLOOR ? v : NIGHT_FLOOR; if (nv < floor) nv = floor; }
     v = clamp100(nv);
   };
-  drain(pet.full, 6); drain(pet.happy, 4); drain(pet.clean, 3);
+  drain(pet.full, pet.stage == STAGE_PRESENT ? 3 : 6);          // gentler while it is still a present
+  drain(pet.happy, 4); drain(pet.clean, 3);
   if (pet.sleeping) {
-    pet.energy = clamp100(pet.energy + 25 * h);
+    pet.energy = clamp100(pet.energy + 75 * h);                 // naps are 3x as restful
     if (pet.energy >= 100 && !g_night) pet.sleeping = false;   // overnight: sleep in until morning
   } else if (pet.stage == STAGE_PET) {                          // a present never gets tired
     pet.energy = clamp100(pet.energy - 3 * h);

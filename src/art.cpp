@@ -357,7 +357,9 @@ void art_present_open(PresentArt* p, void (*done)(void*), void* user) {
   lv_anim_set_delay(l2, 900); lv_anim_start(l2);
   lv_anim_t* l3 = anim(lid, a_opa, 255, 0, 260);
   lv_anim_set_delay(l3, 1260); lv_anim_start(l3);
-  lv_anim_t* pt = anim(p->pet->root, a_ty, S(215), -S(96), 750, lv_anim_path_overshoot);
+  int fromY = lv_obj_get_style_translate_y(p->pet->root, 0);
+  lv_anim_delete(p->pet->root, NULL);
+  lv_anim_t* pt = anim(p->pet->root, a_ty, fromY, -S(96), 750, lv_anim_path_overshoot);
   lv_anim_set_delay(pt, 1000);
   OpenCtx* ctx = new OpenCtx{done, user};
   lv_anim_set_user_data(pt, ctx);
@@ -401,12 +403,28 @@ void art_present_feed(PresentArt* p, int kind) {
   lv_anim_start(g1);
 }
 
-void art_present_wiggle(PresentArt* p) {
-  lv_anim_t* an = anim(p->root, a_rot, -50, 50, 90);
+void art_present_wiggle(PresentArt* p, int strength) {
+  int amp = 50 + strength * 6 / 10;                       // 5 deg .. 11 deg
+  lv_anim_t* an = anim(p->root, a_rot, -amp, amp, 90);
   lv_anim_set_reverse_duration(an, 90);
-  lv_anim_set_repeat_count(an, 4);
+  lv_anim_set_repeat_count(an, 4 + strength / 25);
   lv_anim_set_completed_cb(an, [](lv_anim_t* x) { lv_obj_set_style_transform_rotation((lv_obj_t*)x->var, 0, 0); });
   lv_anim_start(an);
+}
+
+void art_present_peek(PresentArt* p) {
+  g_s = p->scale;
+  lv_obj_t* r = p->pet->root;
+  lv_anim_delete(r, NULL);
+  lv_anim_t* up = anim(r, a_ty, S(215), S(52), 650, lv_anim_path_overshoot);
+  lv_anim_set_completed_cb(up, [](lv_anim_t* x) {
+    lv_obj_t* o = (lv_obj_t*)x->var;
+    lv_anim_t* b = anim(o, a_ty, lv_obj_get_style_translate_y(o, 0), lv_obj_get_style_translate_y(o, 0) - 14, 520);
+    lv_anim_set_reverse_duration(b, 520);
+    lv_anim_set_repeat_count(b, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(b);
+  });
+  lv_anim_start(up);
 }
 
 // ------------------------------------------------------------ public: bits and bobs
@@ -635,4 +653,24 @@ void art_zzz(lv_obj_t* parent, int cx, int cy) {
   lv_obj_set_style_text_color(z, lv_color_hex(0x9EC5FF), 0);
   lv_obj_set_pos(z, cx - 10 + rand() % 40, cy);
   art_float_up(z, 90, 2000);
+}
+
+static void a_noop2(void*, int32_t) {}
+void art_sparkle(lv_obj_t* parent, int cx, int cy, int size) {
+  lv_obj_t* s = container(parent, size, size);
+  g_s = size / 100.0f;
+  box(s, 50, 50, 12, 100, 0xFFF2A8, 6);
+  box(s, 50, 50, 100, 12, 0xFFF2A8, 6);
+  box(s, 50, 50, 8, 60, 0xFFFFFF, 4, 45);
+  box(s, 50, 50, 60, 8, 0xFFFFFF, 4, 45);
+  lv_obj_set_pos(s, cx - size / 2, cy - size / 2);
+  lv_obj_set_style_transform_pivot_x(s, size / 2, 0);
+  lv_obj_set_style_transform_pivot_y(s, size / 2, 0);
+  lv_obj_set_style_transform_scale(s, 0, 0);
+  lv_anim_t* g = anim(s, a_sc, 0, 256, 260, lv_anim_path_overshoot);
+  lv_anim_set_reverse_duration(g, 380);
+  lv_anim_set_completed_cb(g, delete_var_cb);
+  lv_anim_start(g);
+  lv_anim_t* r = anim(s, a_rot, 0, 450, 640, lv_anim_path_linear); lv_anim_start(r);
+  (void)a_noop2;
 }

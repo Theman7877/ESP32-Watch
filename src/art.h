@@ -49,12 +49,14 @@ PresentArt art_present_create(lv_obj_t* parent, PetType paperFor, PetType inside
                               int rise = PRESENT_RISE);
 void art_present_open(PresentArt* p, void (*done)(void*), void* user);   // shake, lid pops, pet springs out
 void art_present_feed(PresentArt* p, int foodKind);                      // lid lifts, food drops in, lid closes
-void art_present_wiggle(PresentArt* p);                                  // "something moved inside!"
+void art_present_wiggle(PresentArt* p, int strength = 0);                // "something moved inside!"; strength 0..100
+void art_present_peek(PresentArt* p);                                    // the pet's head pokes out of the box, bobbing
 void art_present_reset(PresentArt* p);
 
 // ---- bits and bobs
 lv_obj_t* art_heart(lv_obj_t* parent, int size, uint32_t color);
 void      art_confetti(lv_obj_t* parent, int cx, int cy, int count);
 void      art_notes(lv_obj_t* parent, int cx, int cy, int count);         // floating music notes
+void      art_sparkle(lv_obj_t* parent, int cx, int cy, int size);       // twinkle that fades by itself
 void      art_zzz(lv_obj_t* parent, int cx, int cy);                      // one floating "z"
 void      art_float_up(lv_obj_t* o, int dy, uint32_t ms);                 // rise + fade, then delete

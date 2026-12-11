@@ -147,7 +147,8 @@ static PresentArt pres;                 // present (STAGE_PRESENT)
 static bool havePres = false;
 static Mood shownMood = (Mood)99;
 static int shownSleep = -1;
-static int blinkIn = 3, zzzIn = 0, wiggleIn = 6;
+static int blinkIn = 3, zzzIn = 0, wiggleIn = 6, sparkIn = 0;
+static bool peeking = false;
 static uint32_t lastStepsSeen = 0, lastSave = 0;
 static lv_timer_t *actTimer = NULL, *seqTimer = NULL;
 static bool eventBusy = false;
@@ -380,7 +381,7 @@ static void open_trick_menu() {
 static void act_play(lv_event_t*) {
   if (pet.stage == STAGE_PRESENT) {
     act_begin();
-    if (pet_play()) { art_present_wiggle(&pres); art_notes(fx, petCx(), 240, 4); act_after(900); }
+    if (pet_play()) { art_present_wiggle(&pres, 40); art_notes(fx, petCx(), 240, 4); act_after(900); }
     else { show_toast("Too tired!"); act_after(900); }
     pet_refresh();
     return;
@@ -516,10 +517,20 @@ static void pet_timer(lv_timer_t*) {
 
   if (petArt && --blinkIn <= 0) { art_blink(petArt); if (facePet) art_blink(facePet); blinkIn = 3 + rand() % 4; }
   if (havePres && !actTimer) {
-    if (pet.sleeping && --zzzIn <= 0) {                       // "Zzz" drifts out of the top of the box
-      art_zzz(fx, tile_cx() + 10, 288);
-      zzzIn = 1;
-    } else if (!pet.sleeping && --wiggleIn <= 0) { art_present_wiggle(&pres); wiggleIn = 7 + rand() % 6; }
+    int pct = pet_hatch_pct();
+    if (pet.sleeping) {
+      if (--zzzIn <= 0) { art_zzz(fx, tile_cx() + 10, 288); zzzIn = 1; }   // "Zzz" drifts out of the top of the box
+    } else {
+      if (pct >= 90 && !peeking) { peeking = true; art_present_peek(&pres); }   // it can't wait any longer
+      if (--wiggleIn <= 0) {                                  // restless: more often and harder as it nears hatching
+        art_present_wiggle(&pres, pct);
+        wiggleIn = pct >= 90 ? 2 : (8 - pct / 15 > 3 ? 8 - pct / 15 : 3);
+      }
+      if (pct >= 50 && ++sparkIn >= (pct >= 90 ? 1 : 2)) {    // the bow twinkles
+        sparkIn = 0;
+        art_sparkle(fx, tile_cx() + (rand() % 120) - 60, 262 + rand() % 40, 22 + rand() % 14);
+      }
+    }
   }
   if (lv_tick_get() - lastSave > 30000) { lastSave = lv_tick_get(); pet_save(); }
 }
@@ -576,6 +587,8 @@ static void build_pet(lv_obj_t* tile) {
 
     pres = art_present_create(tile, pet.type, pet.type, PRES_SCALE, PRES_RISE);
     havePres = true;
+    peeking = false;
+    if (pet_hatch_pct() >= 90 && !pet.sleeping) { peeking = true; art_present_peek(&pres); }
     lv_obj_align(pres.root, LV_ALIGN_TOP_MID, 0, 124);
     lv_obj_add_flag(pres.root, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_flag(pres.root, LV_OBJ_FLAG_GESTURE_BUBBLE);

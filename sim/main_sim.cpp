@@ -106,6 +106,10 @@ int main(int argc, char** argv) {
     ff(600, true); run(1100); shot(N(out, "ok").c_str());
     pet.full = 80; pet.clean = 70; run(1100); shot(N(out, "low").c_str());
     pet_hatch(hw_epoch()); pet.full = 20; ui_start(); run(600); go(3); run(1100); shot(N(out, "alive_low").c_str());
+  } else if (sc == "excited") {
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
+    ff(6000, true); run(1500); printf("pct=%d\n", pet_hatch_pct()); shot(N(out, "p55a").c_str()); run(380); shot(N(out, "p55b").c_str());
+    ff(4000, true); run(2500); printf("pct=%d\n", pet_hatch_pct()); shot(N(out, "p92a").c_str()); run(700); shot(N(out, "p92b").c_str()); run(1000); shot(N(out, "p92c").c_str());
   } else if (sc == "hatch") {
     sim_set_time(9, 0, 0);
     pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
