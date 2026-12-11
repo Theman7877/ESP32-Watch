@@ -6,6 +6,7 @@
 #include <string>
 #include "../src/hw.h"
 #include "../src/pet.h"
+#include "../src/events.h"
 #include "../src/sound.h"
 #include "../src/ui.h"
 
@@ -221,23 +222,36 @@ int main(int argc, char** argv) {
     tap(205, 160); shot(N(out, "edit").c_str());
   } else if (sc == "days") {
     sim_set_time(14, 5, 9); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    // events: a birthday, a school test and a "no school" day
+    Event b = {}; strcpy(b.name, "Grandma"); b.type = EV_BIRTHDAY; b.mo = 12; b.d = 20; b.yearly = 1; events_add(b);
+    Event s2 = {}; strcpy(s2.name, "Math test"); s2.type = EV_SCHOOL; s2.mo = 12; s2.d = 14; s2.yearly = 0; s2.year = 2026; events_add(s2);
+    Event n = {}; strcpy(n.name, "Snow day"); n.type = EV_SCHOOL; n.mo = 12; n.d = 15; n.yearly = 0; n.year = 2026; n.noSchool = 1; events_add(n);
+    ui_start(); run(600);
     goRaw(1); shot(N(out, "list").c_str());
     tap(366, 38); shot(N(out, "cfg").c_str());                                        // gear
-    tap(205, 426); shot(N(out, "famEmpty").c_str());                                  // Family Birthdays row
-    tap(205, 112); shot(N(out, "famAdd").c_str());                                    // + Add birthday
-    tap(205, 120); run(300); shot(N(out, "nameEd").c_str()); tap(65, 222); tap(70, 222); tap(350, 148); run(300); shot(N(out, "named").c_str());   // name "Qq"
-    tap(205, 328); run(300); shot(N(out, "famBack").c_str());                         // Save -> Family list
-    tap(205, 112); run(300); tap(205, 120); run(300); tap(65, 222); tap(350, 148); run(300);   // second person "Q"
-    tap(205, 328); run(300); shot(N(out, "fam2").c_str());
-    tap(205, 112); run(300); shot(N(out, "edit").c_str());                            // edit first person
-    tap(205, 400); shot(N(out, "del1").c_str()); tap(205, 400); run(300); shot(N(out, "del2").c_str());   // delete (tap twice)
-    tap(75, 48); run(200);                                                            // back to Show
-    tap(205, 362); run(200); shot(N(out, "mydate").c_str());                          // My Birthday row
-    tap(205, 330); run(300);                                                          // Save (11 Dec = today)
-    tap(75, 48); run(300); shot(N(out, "main").c_str());
-    go(4); shot(N(out, "settings").c_str());
-    tap(205, 286); shot(N(out, "daysPage").c_str());
-    tap(205, 242); run(900); printf("jumped\n"); shot(N(out, "jumped").c_str());
+    tap(75, 48); run(200);
+    goRaw(2); shot(N(out, "cal").c_str());                                            // calendar with dots
+    tap(205, 335); run(300); shot(N(out, "day").c_str());                             // tap Dec 14?
+  } else if (sc == "events") {
+    sim_set_time(14, 5, 9); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    auto T = [&](int x, int y) { tap(x, y); run(400); };
+    goRaw(2); run(300); T(310, 233); shot(N(out, "day").c_str());                     // a day card
+    T(205, 296); shot(N(out, "add").c_str());                                          // + Add event
+    T(205, 118); shot(N(out, "kb").c_str());                                           // name keyboard
+    T(40, 300); T(120, 300); shot(N(out, "kb2").c_str());                              // two letters
+    T(340, 148); T(165, 178); T(205, 290);                                             // Done, School chip, No school
+    shot(N(out, "filled").c_str());
+    T(320, 47); shot(N(out, "saved").c_str());                                         // Save -> back to the day card
+    printf("events=%d name=%s type=%d noSchool=%d\n", events_count(), events_count() ? events_at(0)->name : "-", events_count() ? events_at(0)->type : -1, events_count() ? events_at(0)->noSchool : -1);
+  } else if (sc == "noschool") {
+    extern int sim_tones;
+    hw_set_time(2026, 12, 15, 9, 30, 0);                                               // a Tuesday
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch());
+    psettings.schoolOn = 1; psettings.schoolStart = 8; psettings.schoolEnd = 15; psettings.schoolWeekdays = 1; psettings.growDays = 0;
+    ff(30, false); printf("Tue 09:30 school=%d (1)\n", pet_is_school());
+    Event n = {}; strcpy(n.name, "Snow day"); n.type = EV_SCHOOL; n.mo = 12; n.d = 15; n.yearly = 0; n.year = 2026; n.noSchool = 1; events_add(n);
+    ff(30, false); printf("with a No-school event: school=%d sleeping=%d (0 0)\n", pet_is_school(), pet.sleeping);
+    hw_set_time(2026, 12, 16, 9, 30, 0); ff(30, false); printf("next day school=%d (1)\n", pet_is_school());
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

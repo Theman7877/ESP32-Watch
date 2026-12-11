@@ -3,6 +3,7 @@
 #include "ui_common.h"
 #include "hw.h"
 #include "pet.h"
+#include "events.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -57,6 +58,13 @@ static bool sameDate(uint32_t epoch, int y, int m, int d) {
 static void close_card() { if (card) { lv_obj_delete(card); card = NULL; } }
 static void on_close(lv_event_t*) { close_card(); }
 
+static int cardY, cardM, cardD;
+static void show_day(int y, int m, int d);
+static void rebuild_grid();
+static void editor_done() { close_card(); rebuild_grid(); show_day(cardY, cardM, cardD); }
+static void on_event_edit(lv_event_t* e) { ui_event_editor(tileRef, (int)(intptr_t)lv_event_get_user_data(e), cardY, cardM, cardD, editor_done); }
+static void on_event_add(lv_event_t*) { ui_event_editor(tileRef, -1, cardY, cardM, cardD, editor_done); }
+
 static void show_day(int y, int m, int d) {
   close_card();
   WTime now = hw_now();
@@ -72,8 +80,8 @@ static void show_day(int y, int m, int d) {
   else snprintf(rel, sizeof rel, "%d days ago", -diff);
   int doy = dayOfYear(y, m, d), total = leap(y) ? 366 : 365;
   int jan1 = dow(y, 1, 1);
-  int len = snprintf(body, sizeof body, "%d %s %d\n%s\nDay %d of %d  |  Week %d  |  %d days left in the year",
-                     d, MONTH_NAMES[m - 1], y, rel, doy, total, (doy - 1 + jan1) / 7 + 1, total - doy);
+  int len = snprintf(body, sizeof body, "%d %s %d\n%s\nDay %d of %d  |  Week %d  |  %d %s left in the year",
+                     d, MONTH_NAMES[m - 1], y, rel, doy, total, (doy - 1 + jan1) / 7 + 1, total - doy, total - doy == 1 ? "day" : "days");
   if (const char* hol = holiday(y, m, d)) len += snprintf(body + len, sizeof body - len, "\n%s", hol);
   if (diff == 0) len += snprintf(body + len, sizeof body - len, "\nSteps so far: %u", (unsigned)hw_steps());
   if (pet.stage != STAGE_NONE) {
@@ -90,23 +98,61 @@ static void show_day(int y, int m, int d) {
 
   card = lv_obj_create(tileRef);
   ui_plain(card);
-  lv_obj_set_size(card, 340, 330);
-  lv_obj_align(card, LV_ALIGN_CENTER, 0, 6);
+  lv_obj_set_size(card, 350, LV_SIZE_CONTENT);
+  lv_obj_set_style_max_height(card, 410, 0);
+  lv_obj_align(card, LV_ALIGN_CENTER, 0, 4);
   lv_obj_set_style_bg_color(card, lv_color_hex(0x14161D), 0);
   lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(card, 24, 0);
   lv_obj_set_style_border_width(card, 2, 0);
   lv_obj_set_style_border_color(card, lv_color_hex(0x4CC9F0), 0);
-  lv_obj_t* t = ui_label(card, title, &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 16);
-  lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_18, 0xB4BAC8);
+  lv_obj_add_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scroll_dir(card, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_all(card, 14, 0);
+  lv_obj_set_style_pad_row(card, 8, 0);
+  ui_label(card, title, &lv_font_montserrat_28, 0xFFFFFF);
+  lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_16, 0xB4BAC8);
   lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(b, 300);
   lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_set_style_text_line_space(b, 8, 0);
-  lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 62);
-  lv_obj_t* k = ui_button(card, "Close", 220, 50, 0x555B6B, on_close);
-  lv_obj_align(k, LV_ALIGN_BOTTOM_MID, 0, -14);
+  lv_obj_set_style_text_line_space(b, 6, 0);
+
+  cardY = y; cardM = m; cardD = d;
+  int idx[8], n = events_on_date(y, m, d, idx, 8);          // calendar events on this day
+  if (n) ui_label(card, "Events", &lv_font_montserrat_16, 0x9AA3B5);
+  for (int i = 0; i < n; i++) {
+    Event* e = events_at(idx[i]);
+    lv_obj_t* row = lv_obj_create(card);
+    ui_plain(row);
+    lv_obj_set_size(row, 310, 48);
+    lv_obj_set_style_radius(row, 14, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x1E2230), 0);
+    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(row, lv_color_hex(0x2B3040), LV_STATE_PRESSED);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(row, on_event_edit, LV_EVENT_CLICKED, (void*)(intptr_t)idx[i]);
+    lv_obj_t* bar = lv_obj_create(row);
+    ui_plain(bar);
+    lv_obj_set_size(bar, 6, 26);
+    lv_obj_align(bar, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_set_style_radius(bar, 3, 0);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(ev_type_color(e->type)), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+    lv_obj_t* nm = ui_label(row, e->name, &lv_font_montserrat_18, 0xFFFFFF);
+    lv_obj_align(nm, LV_ALIGN_LEFT_MID, 26, 0);
+    lv_obj_t* ty = ui_label(row, e->type == EV_SCHOOL && e->noSchool ? "No school" : ev_type_name(e->type), &lv_font_montserrat_14, 0x8A91A0);
+    lv_obj_align(ty, LV_ALIGN_RIGHT_MID, -12, 0);
+  }
+  if (events_count() < EVENTS_MAX) {
+    lv_obj_t* a = ui_button(card, "+  Add event", 310, 48, 0x2E5CB8, on_event_add);
+    (void)a;
+  }
+  lv_obj_t* k = ui_button(card, "Close", 220, 46, 0x555B6B, on_close);
+  (void)k;
 }
 
 // ---------------------------------------------------------------- grid
@@ -143,14 +189,23 @@ static void rebuild_grid() {
     char n[4]; snprintf(n, sizeof n, "%d", d);
     lv_obj_t* l = ui_label(c, n, &lv_font_montserrat_20, today ? 0x000000 : (col == 0 ? 0xFF8A80 : 0xFFFFFF));
     lv_obj_center(l);
-    if (holiday(viewY, viewM, d)) {                         // little dot under holiday dates
+    uint8_t seen = 0;                                       // one coloured dot per event type on that day
+    int idx[8], ne = events_on_date(viewY, viewM, d, idx, 8);
+    for (int i = 0; i < ne; i++) seen |= (uint8_t)(1 << events_at(idx[i])->type);
+    if (holiday(viewY, viewM, d)) seen |= (uint8_t)(1 << EV_HOLIDAY);
+    int dots = 0;
+    for (int t = 0; t < EV_TYPES; t++) if (seen & (1 << t)) dots++;
+    int k = 0;
+    for (int t = 0; t < EV_TYPES; t++) if (seen & (1 << t)) {
       lv_obj_t* dot = lv_obj_create(c);
       ui_plain(dot);
+      lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
       lv_obj_set_size(dot, 6, 6);
       lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-      lv_obj_set_style_bg_color(dot, lv_color_hex(today ? 0xD6457A : 0xFF6B8B), 0);
+      lv_obj_set_style_bg_color(dot, lv_color_hex(ev_type_color(t)), 0);
       lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-      lv_obj_align(dot, LV_ALIGN_BOTTOM_MID, 0, -1);
+      lv_obj_align(dot, LV_ALIGN_BOTTOM_MID, (k - (dots - 1) / 2.0f) * 9, -1);
+      k++;
     }
   }
 }

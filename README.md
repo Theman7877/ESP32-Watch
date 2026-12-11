@@ -41,3 +41,9 @@ sim/build.sh <path-to-lvgl-9.3.0> /tmp/petsim
 ## Layout
 - `src/hw.*` board drivers (display, touch, RTC, IMU, PMU), `src/pet.*` pet state, `src/art.*` artwork, `src/ui_*.cpp` screens
 - `sim/` host simulator, `lib/Arduino_DriveBus` Waveshare touch driver
+
+## Events
+One event list (name, date, type Birthday/School/Holiday/Other, every year or once) feeds both the Calendar and Days Until.
+Calendar: colored dots per type; tap a date > Add event, tap an event to edit/delete. Days Until: soonest first; the gear picks
+which types and ready-made holidays to show, and opens the full event list. A School event marked "No school" pauses School Mode
+that day. Old Days Until birthdays are migrated on first boot (NVS key "events", from "days").

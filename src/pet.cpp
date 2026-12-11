@@ -1,5 +1,6 @@
 #include "pet.h"
 #include "hw.h"
+#include "events.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -79,7 +80,8 @@ bool pet_is_school() { return g_school; }
 void pet_update_schedule(int hour, int wday) {
   bool night = ((hour - psettings.bedHour + 24) % 24) < (int)psettings.sleepHours;
   bool day = !psettings.schoolWeekdays || (wday >= 1 && wday <= 5);
-  bool school = psettings.schoolOn && day && !night && hour >= psettings.schoolStart && hour < psettings.schoolEnd;
+  bool school = psettings.schoolOn && day && !night && hour >= psettings.schoolStart && hour < psettings.schoolEnd &&
+                !events_no_school_today();      // a "No school" calendar event pauses School Mode that day
   if (!g_schedKnown) {                      // first call after boot: compare with what we last saw
     g_schedKnown = true;
     uint8_t last = 0;
