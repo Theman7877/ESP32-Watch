@@ -34,6 +34,7 @@ static PresentArt facePres;
 static bool faceHasPres = false;
 static lv_obj_t* watchTile;
 static int lastSec = -1;
+static uint8_t faceStyle = 0;                   // 0 = analog, 1 = big digital time over the pet
 
 static void set_hand(lv_obj_t* line, lv_point_precise_t* p, float deg, float len, float tail = 0) {
   float a = deg * (float)M_PI / 180.0f, cx = FD / 2.0f, cy = FD / 2.0f;
@@ -56,11 +57,14 @@ static void update_watch() {
   WTime t = hw_now();
   if (t.s != lastSec) {
     lastSec = t.s;
-    set_hand(hHand, hP, ((t.h % 12) + t.mi / 60.0f) * 30.0f, 82);
-    set_hand(mHand, mP, (t.mi + t.s / 60.0f) * 6.0f, 124);
-    set_hand(sHand, sP, t.s * 6.0f, 138, 28);
+    if (hHand) {
+      set_hand(hHand, hP, ((t.h % 12) + t.mi / 60.0f) * 30.0f, 82);
+      set_hand(mHand, mP, (t.mi + t.s / 60.0f) * 6.0f, 124);
+      set_hand(sHand, sP, t.s * 6.0f, 138, 28);
+    }
     lv_label_set_text_fmt(digital, "%02d:%02d", t.h, t.mi);
-    lv_label_set_text_fmt(dateLbl, "%s  %d %s", DAYS[t.wday % 7], t.d, MONTHS[(t.mo - 1) % 12]);
+    if (faceStyle == 1) lv_label_set_text_fmt(dateLbl, "%s %d %s", DAYS[t.wday % 7], t.d, MONTHS[(t.mo - 1) % 12]);
+    else lv_label_set_text_fmt(dateLbl, "%s  %d %s", DAYS[t.wday % 7], t.d, MONTHS[(t.mo - 1) % 12]);
   }
   int b = hw_battery_pct();
   const char* sym = hw_charging() ? LV_SYMBOL_CHARGE : (b > 75 ? LV_SYMBOL_BATTERY_FULL : b > 50 ? LV_SYMBOL_BATTERY_3
@@ -69,8 +73,35 @@ static void update_watch() {
   lv_label_set_text_fmt(stepLbl, "%u steps", (unsigned)hw_steps());
 }
 
+// Pet face: no dial, just the pet (or its present) with a big time and date across the top.
+static void build_pet_face(lv_obj_t* tile) {
+  hHand = mHand = sHand = NULL; face = NULL;
+  digital = ui_label(tile, "", &lv_font_montserrat_48, 0xFFFFFF);
+  lv_obj_align(digital, LV_ALIGN_TOP_MID, 0, 24);
+  dateLbl = ui_label(tile, "", &lv_font_montserrat_28, 0x9AA3B5);
+  lv_obj_align(dateLbl, LV_ALIGN_TOP_MID, 0, 86);
+  facePet = NULL; faceHasPres = false;
+  if (pet.stage == STAGE_PRESENT) {
+    facePres = art_present_create(tile, pet.type, pet.type, 1.0f, 0);
+    faceHasPres = true;
+    lv_obj_align(facePres.root, LV_ALIGN_CENTER, 0, 50);
+  } else {
+    facePet = art_pet_create(tile, pet.type, 1.35f);
+    lv_obj_align(facePet->root, LV_ALIGN_CENTER, 0, 40);
+    art_set_mood(facePet, pet_mood());
+    art_idle_bob(facePet, 7);
+  }
+  batLbl = ui_label(tile, "", &lv_font_montserrat_16, 0x8A91A0);
+  lv_obj_align(batLbl, LV_ALIGN_BOTTOM_LEFT, 62, -34);
+  stepLbl = ui_label(tile, "", &lv_font_montserrat_16, 0x8A91A0);
+  lv_obj_align(stepLbl, LV_ALIGN_BOTTOM_RIGHT, -62, -34);
+  lastSec = -1;
+  update_watch();
+}
+
 static void build_watch(lv_obj_t* tile) {
   watchTile = tile;
+  if (faceStyle == 1) { build_pet_face(tile); return; }
   batLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
   lv_obj_align(batLbl, LV_ALIGN_TOP_LEFT, 50, 20);
   stepLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
@@ -791,6 +822,16 @@ void ui_set_brightness(uint8_t v) {
   hw_store_write("bright", &userBright, 1);
 }
 void ui_refresh_clock() { lastSec = -1; update_watch(); }
+uint8_t ui_face_style() { return faceStyle; }
+void ui_set_face_style(uint8_t s) {
+  if (s == faceStyle) return;
+  faceStyle = s;
+  hw_store_write("face", &faceStyle, 1);
+  if (!watchTile) return;
+  lv_obj_clean(watchTile);
+  facePet = NULL; faceHasPres = false; hHand = NULL;
+  build_watch(watchTile);
+}
 
 // ======================================================================= glue
 static void screen_timer(lv_timer_t*) {
@@ -804,6 +845,8 @@ static void screen_timer(lv_timer_t*) {
 
 void ui_show_main() {
   hw_store_read("bright", &userBright, 1);
+  hw_store_read("face", &faceStyle, 1);
+  if (faceStyle > 1) faceStyle = 0;
   hw_brightness(userBright);
   lv_obj_t* old = lv_screen_active();
   lv_obj_t* scr = lv_obj_create(NULL);

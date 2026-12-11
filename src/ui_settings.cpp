@@ -221,6 +221,28 @@ static void page_school() {
   refresh_school();
 }
 
+// ---------------------------------------------------------------- Watch face
+static lv_obj_t* faceBtn[2];
+static void refresh_faces() {
+  for (int i = 0; i < 2; i++) {
+    bool on = ui_face_style() == i;
+    lv_obj_set_style_bg_color(faceBtn[i], lv_color_hex(on ? 0x2E9E5B : 0x23262F), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(faceBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
+  }
+}
+static void on_face(lv_event_t* e) { ui_set_face_style((uint8_t)(intptr_t)lv_event_get_user_data(e)); refresh_faces(); }
+static void page_face() {
+  lv_obj_t* p = open_page("Watch face");
+  static const char* names[2] = {"Analog clock", "Pet and big time"};
+  for (int i = 0; i < 2; i++) {
+    faceBtn[i] = ui_button(p, names[i], 330, 70, 0x23262F, on_face, (void*)(intptr_t)i);
+    lv_obj_align(faceBtn[i], LV_ALIGN_TOP_MID, 0, 110 + i * 90);
+  }
+  refresh_faces();
+  lv_obj_t* n = ui_label(p, "Swipe to the watch screen to see it.", &lv_font_montserrat_14, 0x6F7686);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 300);
+}
+
 // ---------------------------------------------------------------- Sound
 static lv_obj_t *soundBtn, *volLbl;
 static void on_sound(lv_event_t*) { psettings.soundOn = !psettings.soundOn; pet_settings_save(); set_toggle(soundBtn, "Sound", psettings.soundOn); }
@@ -347,10 +369,11 @@ static void build_list() {
   snprintf(c, sizeof c, "%d%%", ui_brightness() * 100 / 255);
   snprintf(d, sizeof d, "%s", psettings.soundOn ? "On" : "Off");
   snprintf(e, sizeof e, "%s", psettings.schoolOn ? "School on" : "Sleep, grow");
-  row(78,  "Time",       a, page_time, 60);
-  row(146, "Date",       b, page_date, 60);
-  row(214, "Brightness", c, page_brightness, 60);
-  row(282, "Sound",      d, page_sound, 60);
+  row(72,  "Time",       a, page_time, 56);
+  row(134, "Date",       b, page_date, 56);
+  row(196, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 56);
+  row(258, "Brightness", c, page_brightness, 56);
+  row(320, "Sound",      d, page_sound, 56);
   {                                                       // quick on/off switch right in the list
     lv_obj_t* r = lv_obj_get_child(tileRef, -1);
     lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
@@ -366,7 +389,7 @@ static void build_list() {
       pet_settings_save();
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
-  row(350, "Pets",       e, page_pets, 60);
+  row(382, "Pets",       e, page_pets, 56);
 }
 
 void ui_build_settings(lv_obj_t* tile) {

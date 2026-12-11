@@ -139,15 +139,23 @@ int main(int argc, char** argv) {
   } else if (sc == "setpages") {
     sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); psettings.schoolOn = 1; ui_start(); run(600);
     go(4); shot(N(out, "list").c_str());
-    tap(340, 312); printf("sound after switch tap=%d\n", psettings.soundOn); shot(N(out, "listoff").c_str()); tap(340, 312);
-    tap(205, 384); shot(N(out, "pets").c_str());           // Pets
+    tap(340, 348); printf("sound after switch tap=%d\n", psettings.soundOn); shot(N(out, "listoff").c_str()); tap(340, 348);
+    tap(205, 410); shot(N(out, "pets").c_str());           // Pets
     tap(205, 119); shot(N(out, "sleep").c_str());          // Sleep
     tap(355, 245); tap(355, 245); tap(260, 245); shot(N(out, "sleep2").c_str());   // bedtime +, hours
     tap(75, 48); run(200);                                 // back to Pets
     tap(205, 187); shot(N(out, "school").c_str());         // School Mode
     tap(75, 48); run(200); shot(N(out, "pets2").c_str());
-    tap(75, 48); run(200); tap(205, 312); shot(N(out, "sound").c_str());           // Sound
+    tap(75, 48); run(200); tap(205, 348); shot(N(out, "sound").c_str());           // Sound
     printf("start=%d end=%d bed=%d hours=%d\n", psettings.schoolStart, psettings.schoolEnd, psettings.bedHour, psettings.sleepHours);
+  } else if (sc == "face") {
+    sim_set_time(14, 5, 9); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(4); tap(205, 224); shot(N(out, "page").c_str());          // Watch face page
+    tap(205, 235); shot(N(out, "picked").c_str());               // choose the pet face
+    tap(75, 48); run(200); shot(N(out, "list").c_str());
+    go(2); run(1200); shot(N(out, "petface").c_str());
+    pet.stage = STAGE_PRESENT; pet.hatchSecs = 0; pet.full = 20; ui_start(); run(800); shot(N(out, "present").c_str());
+    pet.sleeping = true; run(1500); shot(N(out, "sleep").c_str());
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());
