@@ -113,12 +113,13 @@ void ui_event_editor(lv_obj_t* parent, int idx, int y, int mo, int d, void (*don
   lv_obj_set_style_bg_color(E.root, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(E.root, LV_OPA_COVER, 0);
 
-  lv_obj_t* b = ui_button(E.root, "Back", 100, 46, 0x23262F, on_back);
-  lv_obj_set_pos(b, 40, 24);
-  lv_obj_t* s = ui_button(E.root, "Save", 100, 46, 0x2E9E5B, on_save);
-  lv_obj_set_pos(s, 270, 24);
+  lv_obj_t* b = ui_button(E.root, "Back", 112, 58, 0x23262F, on_back);
+  lv_obj_set_pos(b, 30, 18);
+  ui_back_register(E.root, [] { finish(); });
+  lv_obj_t* s = ui_button(E.root, "Save", 112, 58, 0x2E9E5B, on_save);
+  lv_obj_set_pos(s, 268, 18);
   E.title = ui_label(E.root, idx >= 0 ? "Edit event" : "New event", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(E.title, LV_ALIGN_TOP_MID, 0, 36);
+  lv_obj_align(E.title, LV_ALIGN_TOP_MID, 0, 38);
 
   E.nameBtn = ui_button(E.root, "", 330, 56, 0x23262F, on_name);
   lv_obj_set_pos(E.nameBtn, 40, 90);

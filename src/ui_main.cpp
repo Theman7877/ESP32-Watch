@@ -912,7 +912,7 @@ static void screen_timer(lv_timer_t*) {
     bool wasOff = screenOff;
     screenOff = false;
     lv_display_trigger_activity(NULL);
-    if (!wasOff && !menu && !eventBusy) goto_pet_tile();
+    if (!wasOff && !ui_back() && !menu && !eventBusy) goto_pet_tile();
   }
   if (screenOff && lv_display_get_inactive_time(NULL) < lv_tick_elaps(offAt)) screenOff = false;   // a touch or an alert wakes it
   // dim, then go to a very dim always-on face
@@ -956,6 +956,50 @@ void ui_show_main() {
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_FADE_ON, 300, 0, old != NULL && old != scr);
 }
 
+// ---- back navigation: a small stack of (overlay object, handler); the newest live one wins
+static struct { lv_obj_t* o; void (*fn)(void); } backStack[8];
+void ui_back_register(lv_obj_t* page, void (*fn)(void)) {
+  lv_obj_remove_flag(page, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  int n = 0;
+  for (int i = 0; i < 8; i++) if (backStack[i].o && lv_obj_is_valid(backStack[i].o) && backStack[i].o != page) backStack[n++] = backStack[i];
+  if (n >= 8) n = 7;
+  backStack[n].o = page; backStack[n].fn = fn;
+  for (int i = n + 1; i < 8; i++) backStack[i].o = NULL;
+}
+bool ui_back() {
+  for (int i = 7; i >= 0; i--) {
+    if (!backStack[i].o) continue;
+    if (!lv_obj_is_valid(backStack[i].o)) { backStack[i].o = NULL; continue; }
+    void (*f)(void) = backStack[i].fn;
+    backStack[i].o = NULL;
+    f();
+    return true;
+  }
+  return false;
+}
+static lv_point_t swipeFrom; static uint32_t swipeAt; static bool swipeOk;
+static void on_indev(lv_event_t* e) {
+  lv_indev_t* in = (lv_indev_t*)lv_event_get_target(e);
+  lv_point_t p; lv_indev_get_point(in, &p);
+  if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+    swipeFrom = p; swipeAt = lv_tick_get();
+    lv_obj_t* o = lv_indev_get_active_obj();
+    const lv_obj_class_t* c = o ? lv_obj_get_class(o) : NULL;
+    swipeOk = p.x < 150 && !(c == &lv_slider_class || c == &lv_roller_class || c == &lv_keyboard_class || c == &lv_textarea_class);
+  } else if (swipeOk) {                                  // released: a quick, mostly horizontal drag to the right
+    swipeOk = false;
+    int dx = p.x - swipeFrom.x, dy = p.y - swipeFrom.y;
+    if (dy < 0) dy = -dy;
+    if (dx > 90 && dy < dx / 2 && lv_tick_get() - swipeAt < 700) ui_back();
+  }
+}
+
 void ui_start() {
+  static bool hooked = false;
+  if (!hooked) {
+    hooked = true;
+    lv_indev_t* in = lv_indev_get_next(NULL);
+    if (in) { lv_indev_add_event_cb(in, on_indev, LV_EVENT_PRESSED, NULL); lv_indev_add_event_cb(in, on_indev, LV_EVENT_RELEASED, NULL); }
+  }
   if (pet.stage != STAGE_NONE) ui_show_main(); else ui_show_picker();
 }

@@ -29,10 +29,11 @@ static lv_obj_t* open_page(const char* title) {
   lv_obj_set_pos(page, 0, 0);
   lv_obj_set_style_bg_color(page, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
-  lv_obj_t* b = ui_button(page, LV_SYMBOL_LEFT "  Back", 130, 46, 0x23262F, on_back);
-  lv_obj_align(b, LV_ALIGN_TOP_LEFT, 40, 24);
+  lv_obj_t* b = ui_button(page, LV_SYMBOL_LEFT "  Back", 150, 58, 0x23262F, on_back);
+  lv_obj_align(b, LV_ALIGN_TOP_LEFT, 30, 20);
   lv_obj_t* t = ui_label(page, title, strlen(title) > 8 ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 62, 34);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 74, 34);
+  ui_back_register(page, [] { on_back(NULL); });
   return page;
 }
 

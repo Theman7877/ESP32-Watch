@@ -113,6 +113,7 @@ static void show_day(int y, int m, int d) {
   lv_obj_set_style_pad_all(card, 14, 0);
   lv_obj_set_style_pad_row(card, 8, 0);
   cardY = y; cardM = m; cardD = d;
+  ui_back_register(card, [] { close_card(); });
   int idx[8], n = events_on_date(y, m, d, idx, 8);          // calendar events on this day
   for (int i = 0; i < n; i++) {
     Event* e = events_at(idx[i]);

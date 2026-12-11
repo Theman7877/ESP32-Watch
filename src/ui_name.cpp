@@ -45,6 +45,7 @@ void ui_name_editor(lv_obj_t* parent, const char* title, PetType type, const cha
   lv_obj_set_style_bg_color(n.root, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(n.root, LV_OPA_COVER, 0);
 
+  ui_back_register(n.root, [] { finish(false); });
   lv_obj_t* t = ui_label(n.root, title, &lv_font_montserrat_24, 0xFFFFFF);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 16);
 

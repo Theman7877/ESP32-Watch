@@ -329,6 +329,11 @@ int main(int argc, char** argv) {
     go(1); shot(N(out, "cal").c_str());
     tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
     tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "swipeback") {
+    sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(4); run(300); tap(205, 286); run(500); shot(N(out, "page").c_str());          // Days Until page
+    swipe(30, 300, 280, 310); run(500); shot(N(out, "list").c_str());                // swipe right -> Settings list, same tile
+    tap(205, 286); run(500); extern uint8_t sim_btn; sim_btn = 2; run(600); shot(N(out, "boot").c_str());   // BOOT -> back to list
   } else if (sc == "dayspage") {
     sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
     go(4); run(300); tap(205, 286); run(500); shot(N(out, "page").c_str());

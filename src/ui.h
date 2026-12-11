@@ -35,4 +35,7 @@ void    ui_rebuild_face();               // after the kid's name changes
 void    ui_name_editor(lv_obj_t* parent, const char* title, PetType type, const char* initial, void (*cb)(const char* name));
 
 // Events (calendar + Days Until). idx < 0 adds a new one on (y, mo, d). `done` runs after the editor closes.
+// "Back" for overlay pages: swipe right from the left part of the screen, or press BOOT, runs the newest live handler.
+void    ui_back_register(lv_obj_t* page, void (*fn)(void));   // valid while `page` exists; also stops it chaining swipes to the tileview
+bool    ui_back();                                              // true if a handler ran
 void    ui_event_editor(lv_obj_t* parent, int idx, int y, int mo, int d, void (*done)(void));
