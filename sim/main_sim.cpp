@@ -333,6 +333,14 @@ int main(int argc, char** argv) {
     go(1); shot(N(out, "cal").c_str());
     tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
     tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "autooff") {
+    extern int sim_bright;
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(3); run(500);
+    run(20000); printf("20s idle: brightness=%d (dim)\n", sim_bright);
+    run(50000); printf("70s idle: brightness=%d (0)\n", sim_bright);
+    tap(154, 466); run(600); printf("after one tap: brightness=%d (>0), feed/play not triggered: happy=%.0f\n", sim_bright, pet.happy);
+    shot(N(out, "awake").c_str());
   } else if (sc == "oldsave") {                // a save from before PetState grew still loads
     sim_set_time(14, 0, 0); pet_adopt(PET_CAT, hw_epoch()); pet_hatch(hw_epoch()); pet.tricks = 5; pet_set_name("Mimi"); pet_save();
     PetState big = pet; size_t shortLen = sizeof(PetState) - sizeof(pet.spare);

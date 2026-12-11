@@ -39,8 +39,21 @@ void ui_set_brightness(uint8_t v) {
   hw_store_write("bright", &userBright, 1);
 }
 
-static bool screenOff = false;
+static bool screenOff = false;                 // PWR button
 static uint32_t offAt = 0;
+static const uint32_t AUTO_OFF_S = 60;         // idle this long -> screen off
+static lv_obj_t* shield;                       // invisible full-screen cover while off: the first touch only wakes the watch
+static void shield_show(bool on) {
+  if (!shield) {
+    shield = lv_obj_create(lv_layer_top());
+    ui_plain(shield);
+    lv_obj_set_size(shield, 410, 502);
+    lv_obj_add_flag(shield, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(shield, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(shield, LV_OBJ_FLAG_HIDDEN);
+  }
+  if (on) lv_obj_remove_flag(shield, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(shield, LV_OBJ_FLAG_HIDDEN);
+}
 static void screen_timer(lv_timer_t*) {
   watch_update();
   static int level = -1;
@@ -58,8 +71,10 @@ static void screen_timer(lv_timer_t*) {
   if (screenOff && lv_display_get_inactive_time(NULL) < lv_tick_elaps(offAt)) screenOff = false;   // a touch or an alert wakes it
   // dim, then go to a very dim always-on face
   uint32_t idle = lv_display_get_inactive_time(NULL) / 1000;
-  int want = screenOff ? 0 : (idle < 15 ? userBright : (idle < 45 ? (userBright / 4 > 12 ? userBright / 4 : 12) : 6));
-  if (want != level) { level = want; hw_brightness((uint8_t)want); }
+  bool off = screenOff || idle >= AUTO_OFF_S;
+  int want = off ? 0 : (idle < 15 ? userBright : (idle < 45 ? (userBright / 4 > 12 ? userBright / 4 : 12) : 6));
+  if (want != level) { level = want; hw_brightness((uint8_t)want); shield_show(off); }
+  hw_power(off ? HW_POWER_OFF : (idle >= 15 ? HW_POWER_IDLE : HW_POWER_ACTIVE));
 }
 
 void ui_show_main() {
@@ -122,6 +137,7 @@ static void on_indev(lv_event_t* e) {
   lv_indev_t* in = (lv_indev_t*)lv_event_get_target(e);
   lv_point_t p; lv_indev_get_point(in, &p);
   if (lv_event_get_code(e) == LV_EVENT_PRESSED) {
+    hw_power(HW_POWER_ACTIVE);                           // a touch: back to full speed right away
     swipeFrom = p; swipeAt = lv_tick_get();
     lv_obj_t* o = lv_indev_get_active_obj();
     const lv_obj_class_t* c = o ? lv_obj_get_class(o) : NULL;

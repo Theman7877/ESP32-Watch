@@ -191,6 +191,22 @@ void hw_init() {
   lv_indev_set_read_cb(in, touchRead);
 }
 
+static int powerMode = HW_POWER_ACTIVE;
+static volatile bool audioBusy = false;
+void hw_power(int mode) {
+  if (mode == powerMode) return;
+  powerMode = mode;
+  setCpuFrequencyMhz(mode == HW_POWER_ACTIVE ? 240 : 80);     // APB stays 80 MHz, so I2C/SPI/I2S are unaffected
+}
+void hw_wait(uint32_t ms) {
+  if (powerMode == HW_POWER_OFF && !audioBusy && !(pmuOk && pmu.isVbusIn())) {
+    esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000);
+    esp_light_sleep_start();
+  } else {
+    delay(ms);
+  }
+}
+
 static uint8_t btnBits = 0;
 uint8_t hw_buttons() { uint8_t b = btnBits; btnBits = 0; return b; }
 static void pollButtons(uint32_t now) {
@@ -304,7 +320,7 @@ static void audio_run(void*) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     if (!audioReady) { audioReady = audio_init(); Serial.printf("audio init %s\n", audioReady ? "ok" : "FAILED"); }
-    if (!audioReady) continue;
+    if (!audioReady) { audioBusy = false; continue; }
     uint32_t gen;
     do {
       gen = aq.gen;
@@ -338,11 +354,13 @@ static void audio_run(void*) {
       i2s_write(I2S_NUM_0, buf, sizeof buf, &wr, portMAX_DELAY);
       i2s_zero_dma_buffer(I2S_NUM_0);
       digitalWrite(46, LOW);
-    } while (gen != aq.gen);                                      // replaced mid-play: start the new one
+    } while (gen != aq.gen);
+    audioBusy = false;                                      // replaced mid-play: start the new one
   }
 }
 
 void hw_tones(const uint16_t* freq, const uint16_t* ms, int n, int volume) {
+  audioBusy = true;
   if (n > HW_TONES_MAX) n = HW_TONES_MAX;
   if (!audioTask) xTaskCreatePinnedToCore(audio_run, "audio", 6144, NULL, 2, &audioTask, 0);
   memcpy(aq.f, freq, n * 2); memcpy(aq.ms, ms, n * 2);

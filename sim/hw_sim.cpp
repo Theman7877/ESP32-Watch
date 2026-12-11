@@ -30,7 +30,10 @@ void hw_set_time(int y, int mo, int d, int h, int mi, int s) {
 }
 int hw_battery_pct() { return batt; }
 bool hw_charging() { return chg; }
-void hw_brightness(uint8_t) {}
+void hw_power(int) {}
+void hw_wait(uint32_t) {}
+int sim_bright = -1;
+void hw_brightness(uint8_t v) { sim_bright = v; }
 uint32_t hw_steps() { return stp; }
 uint8_t sim_btn = 0;
 uint8_t hw_buttons() { uint8_t b = sim_btn; sim_btn = 0; return b; }

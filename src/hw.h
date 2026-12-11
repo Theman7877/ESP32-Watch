@@ -17,6 +17,11 @@ void     hw_brightness(uint8_t v);  // 0..255
 uint32_t hw_steps();                // steps today
 #define HW_BTN_PWR  1
 #define HW_BTN_BOOT 2
+// Power: ACTIVE = full speed; IDLE = slower clock (nothing happening); OFF = screen off, slower clock and light sleep between
+// polls (skipped while USB power is connected or a sound is playing). The step counter keeps sampling in every mode.
+enum { HW_POWER_ACTIVE, HW_POWER_IDLE, HW_POWER_OFF };
+void     hw_power(int mode);
+void     hw_wait(uint32_t ms);      // the main loop's pause: delay(), or a light-sleep nap in HW_POWER_OFF
 uint8_t  hw_buttons();              // side-button presses since the last call (bit mask); PWR long press still powers off
 
 bool     hw_store_read(const char* key, void* buf, size_t len);

@@ -179,6 +179,7 @@ static void ask() {
 }
 
 static void on_blink(lv_timer_t*) {                         // the pet keeps looking attentive
+  lv_display_trigger_activity(NULL);                        // reading a question is not idle
   if (m.locked) return;
   art_blink(m.pet);
   if (rand() % 3 == 0) bubble(rand() % 2 ? "..." : "?", 0xFFFFFF);

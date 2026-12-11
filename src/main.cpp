@@ -13,5 +13,5 @@ void setup() {
 void loop() {
   hw_loop();
   lv_timer_handler();
-  delay(5);
+  hw_wait(5);
 }
