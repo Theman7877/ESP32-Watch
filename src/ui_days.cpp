@@ -15,14 +15,19 @@ static lv_obj_t *tileRef, *page, *listBox;
 static void (*backFn)();
 static long shownDn = -1;
 static void rebuild();
-static const uint8_t COUNT_OPTS[6] = {1, 2, 3, 5, 7, 10};
-static uint8_t showN = 0;
-static int days_count() {
-  if (!showN) { showN = 3; hw_store_read("dayscount", &showN, 1); if (showN < 1 || showN > 10) showN = 3; }
-  return showN;
-}
 static void page_config();
 static void page_events();
+static const uint8_t COUNT_OPTS[5] = {0, 1, 2, 3, 5};      // per category; 0 = hide that category
+static uint8_t typeN[EV_TYPES];
+static bool nLoaded = false;
+static int days_count(int t) {
+  if (!nLoaded) {
+    nLoaded = true;
+    for (int i = 0; i < EV_TYPES; i++) typeN[i] = 2;
+    uint8_t b[EV_TYPES]; if (hw_store_read("daysn", b, sizeof b)) for (int i = 0; i < EV_TYPES; i++) typeN[i] = b[i] > 5 ? 2 : b[i];
+  }
+  return typeN[t < 0 || t >= EV_TYPES ? 0 : t];
+}
 
 // ---------------------------------------------------------------- the main list
 struct Item { char name[24]; int days; uint32_t col; int type; };
@@ -33,24 +38,17 @@ static int collect(Item* out, int max) {
   auto add = [&](const char* name, int days, int type) {
     if (n < max) { snprintf(out[n].name, sizeof out[n].name, "%s", name); out[n].days = days; out[n].type = type; out[n].col = ev_type_color(type); n++; }
   };
-  if (events_type_shown(EV_HOLIDAY))
+  if (days_count(EV_HOLIDAY))
     for (int p = 0; p < PRESET_COUNT; p++) if (events_preset_on(p)) add(preset_name(p), preset_days_until(p, t.y, t.mo, t.d), EV_HOLIDAY);
   for (int i = 0; i < events_count(); i++) {
     Event* e = events_at(i);
-    if (!events_type_shown(e->type)) continue;
+    if (!days_count(e->type)) continue;
     int d = event_days_until(*e, t.y, t.mo, t.d);
     if (d >= 0) add(e->name, d, e->type);
   }
   for (int i = 1; i < n; i++) { Item k = out[i]; int j = i - 1; while (j >= 0 && out[j].days > k.days) { out[j + 1] = out[j]; j--; } out[j + 1] = k; }
-  int cap = days_count();                                   // only the next few, but every chosen type gets its soonest first
-  static Item tmp[EVENTS_MAX + PRESET_COUNT];
-  bool take[EVENTS_MAX + PRESET_COUNT] = {false};
-  uint8_t seen = 0; int taken = 0;
-  for (int i = 0; i < n && taken < cap; i++) if (!(seen & (1 << out[i].type))) { seen |= (uint8_t)(1 << out[i].type); take[i] = true; taken++; }
-  for (int i = 0; i < n && taken < cap; i++) if (!take[i]) { take[i] = true; taken++; }
-  int m = 0;
-  for (int i = 0; i < n; i++) if (take[i]) tmp[m++] = out[i];   // still soonest first
-  memcpy(out, tmp, m * sizeof(Item));
+  int m = 0, got[EV_TYPES] = {0};                           // each category shows its own number of next events
+  for (int i = 0; i < n; i++) if (got[out[i].type] < days_count(out[i].type)) { got[out[i].type]++; out[m++] = out[i]; }
   return m;
 }
 
@@ -210,9 +208,6 @@ static void page_events() {
 }
 
 // ---------------------------------------------------------------- what to show
-static void on_type_switch(lv_event_t* e) {
-  events_set_type_shown((int)(intptr_t)lv_event_get_user_data(e), lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
-}
 static void on_preset_switch(lv_event_t* e) {
   events_set_preset((int)(intptr_t)lv_event_get_user_data(e), lv_obj_has_state((lv_obj_t*)lv_event_get_target(e), LV_STATE_CHECKED));
 }
@@ -243,45 +238,56 @@ static void sw_row(lv_obj_t* box, const char* name, uint32_t dot, bool on, lv_ev
   lv_obj_add_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)tag);
 }
-static lv_obj_t* countBtn[6];
+static lv_obj_t* countBtn[EV_TYPES][5];
 static void refresh_count() {
-  for (int i = 0; i < 6; i++) {
-    bool on = days_count() == COUNT_OPTS[i];
-    lv_obj_set_style_bg_color(countBtn[i], lv_color_hex(on ? 0x2E5CB8 : 0x23262F), 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(countBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
-  }
+  for (int t = 0; t < EV_TYPES; t++)
+    for (int i = 0; i < 5; i++) {
+      bool on = days_count(t) == COUNT_OPTS[i];
+      lv_obj_set_style_bg_color(countBtn[t][i], lv_color_hex(on ? ev_type_color(t) : 0x23262F), 0);
+      lv_obj_set_style_text_color(lv_obj_get_child(countBtn[t][i], 0), lv_color_hex(on ? 0x000000 : 0x9AA3B5), 0);
+    }
 }
 static void on_count(lv_event_t* e) {
-  showN = COUNT_OPTS[(int)(intptr_t)lv_event_get_user_data(e)];
-  hw_store_write("dayscount", &showN, 1);
+  int v = (int)(intptr_t)lv_event_get_user_data(e);
+  typeN[v / 8] = COUNT_OPTS[v % 8];
+  hw_store_write("daysn", typeN, sizeof typeN);
   refresh_count();
 }
 static void page_config() {
   lv_obj_t* p = open_page("Show");
   lv_obj_t* box = scroller(p);
-  ui_label(box, "How many upcoming events to show", &lv_font_montserrat_16, 0x9AA3B5);
-  {
-    lv_obj_t* row = lv_obj_create(box);
-    ui_plain(row);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(row, 370, 54);
-    lv_obj_add_flag(row, LV_OBJ_FLAG_GESTURE_BUBBLE);
-    for (int i = 0; i < 6; i++) {
-      char b[4]; snprintf(b, sizeof b, "%d", COUNT_OPTS[i]);
-      countBtn[i] = ui_button(row, b, 56, 50, 0x23262F, on_count, (void*)(intptr_t)i);
-      lv_obj_set_pos(countBtn[i], i * 62, 2);
-    }
-    refresh_count();
-  }
-  ui_label(box, "Types of events", &lv_font_montserrat_16, 0x9AA3B5);
+  days_count(0);
+  ui_label(box, "How many of each to show (0 = hide)", &lv_font_montserrat_16, 0x9AA3B5);
+  static const char* tn[EV_TYPES] = {"Birthdays", "School", "Holidays", "Other"};
   for (int t = 0; t < EV_TYPES; t++) {
-    static const char* tn[EV_TYPES] = {"Birthdays", "School events", "Holidays", "Other events"};
-    sw_row(box, tn[t], ev_type_color(t), events_type_shown(t), on_type_switch, t);
+    lv_obj_t* r = lv_obj_create(box);
+    ui_plain(r);
+    lv_obj_remove_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_size(r, 370, 64);
+    lv_obj_set_style_radius(r, 18, 0);
+    lv_obj_set_style_bg_color(r, lv_color_hex(0x15171D), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_t* bar = lv_obj_create(r);
+    ui_plain(bar);
+    lv_obj_set_size(bar, 8, 28);
+    lv_obj_align(bar, LV_ALIGN_LEFT_MID, 12, 0);
+    lv_obj_set_style_radius(bar, 4, 0);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(ev_type_color(t)), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+    lv_obj_t* n = ui_label(r, tn[t], &lv_font_montserrat_18, 0xFFFFFF);
+    lv_obj_align(n, LV_ALIGN_LEFT_MID, 28, 0);
+    for (int i = 0; i < 5; i++) {
+      char b[4]; snprintf(b, sizeof b, "%d", COUNT_OPTS[i]);
+      countBtn[t][i] = ui_button(r, b, 40, 44, 0x23262F, on_count, (void*)(intptr_t)(t * 8 + i));
+      lv_obj_set_style_radius(countBtn[t][i], 12, 0);
+      lv_obj_set_pos(countBtn[t][i], 128 + i * 45, 10);
+    }
   }
+  refresh_count();
   ui_label(box, "Count down to these holidays", &lv_font_montserrat_16, 0x9AA3B5);
   for (int q = 0; q < PRESET_COUNT; q++) sw_row(box, preset_name(q), ev_type_color(EV_HOLIDAY), events_preset_on(q), on_preset_switch, q);
-  lv_obj_t* a = ui_button(box, "All events", 370, 56, 0x2E5CB8, [](lv_event_t*) { page_events(); });
-  (void)a;
+  ui_button(box, "All events", 370, 56, 0x2E5CB8, [](lv_event_t*) { page_events(); });
 }
 
 void ui_days_config() { if (tileRef) page_config(); }
