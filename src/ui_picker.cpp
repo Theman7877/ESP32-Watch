@@ -8,16 +8,19 @@
 
 static const float PICK_SCALE = 1.2f;       // pet size in the carousel
 
-static lv_obj_t *scr, *carousel, *title, *nameLbl, *blurbLbl, *unwrapBtn, *dots[PET_COUNT];
+static lv_obj_t *scr, *carousel, *title, *nameLbl, *blurbLbl, *unwrapBtn, *dots[PET_COUNT + 1];
 static PetType cur = PET_ALIEN;
+static int sel = 0;                         // 0..PET_COUNT-1 = a pet, PET_COUNT = Mystery
+static PetType chosen = PET_ALIEN;          // what will really be adopted
 
 static void select_pet(int idx) {
   if (idx < 0) idx = 0;
-  if (idx >= PET_COUNT) idx = PET_COUNT - 1;
-  cur = (PetType)idx;
-  lv_label_set_text(nameLbl, pet_species(cur));
-  lv_label_set_text(blurbLbl, pet_blurb(cur));
-  for (int i = 0; i < PET_COUNT; i++) {
+  if (idx > PET_COUNT) idx = PET_COUNT;
+  sel = idx;
+  if (idx < PET_COUNT) cur = (PetType)idx;
+  lv_label_set_text(nameLbl, idx == PET_COUNT ? "Mystery" : pet_species(cur));
+  lv_label_set_text(blurbLbl, idx == PET_COUNT ? "Who's inside? A surprise!" : pet_blurb(cur));
+  for (int i = 0; i <= PET_COUNT; i++) {
     bool on = i == idx;
     lv_obj_set_style_bg_color(dots[i], lv_color_hex(on ? 0xFFFFFF : 0x444444), 0);
     lv_obj_set_size(dots[i], on ? 14 : 10, on ? 14 : 10);
@@ -28,16 +31,25 @@ static void on_scroll(lv_event_t* e) {
   lv_obj_t* c = (lv_obj_t*)lv_event_get_target(e);
   int w = lv_obj_get_width(c);
   int idx = (lv_obj_get_scroll_x(c) + w / 2) / w;
-  if (idx != (int)cur) select_pet(idx);
+  if (idx != sel) select_pet(idx);
 }
 
 static void named(const char* name) {
   if (!name) return;                                   // cancelled: stay on the picker
-  pet_adopt(cur, hw_epoch());                          // you receive it as a wrapped present
+  pet_adopt(chosen, hw_epoch());                          // you receive it as a wrapped present
   pet_set_name(name);
   ui_show_main();
 }
 static void on_pick(lv_event_t*) {
+  if (sel == PET_COUNT) {                              // Mystery: random, but never the pet you just had
+    uint8_t last = 255; hw_store_read("lasttype", &last, 1);
+    int pool[PET_COUNT], n = 0;
+    for (int i = 0; i < PET_COUNT; i++) if (i != last) pool[n++] = i;
+    chosen = (PetType)pool[(hw_epoch() + lv_tick_get()) % n];
+    ui_name_editor(scr, "Name your surprise", chosen, "", named);
+    return;
+  }
+  chosen = cur;
   ui_name_editor(scr, "Name your friend", cur, pet_random_name(cur, NULL), named);
 }
 
@@ -70,7 +82,7 @@ void ui_show_picker() {
   lv_obj_set_scrollbar_mode(carousel, LV_SCROLLBAR_MODE_OFF);
   lv_obj_remove_flag(carousel, LV_OBJ_FLAG_SCROLL_MOMENTUM);
   lv_obj_remove_flag(carousel, LV_OBJ_FLAG_SCROLL_ELASTIC);
-  for (int i = 0; i < PET_COUNT; i++) {
+  for (int i = 0; i <= PET_COUNT; i++) {
     lv_obj_t* page = lv_obj_create(carousel);
     ui_plain(page);
     lv_obj_set_size(page, CW, CH);
@@ -84,6 +96,14 @@ void ui_show_picker() {
     lv_obj_set_style_bg_color(shadow, lv_color_hex(0x1A1A22), 0);
     lv_obj_set_style_bg_opa(shadow, LV_OPA_COVER, 0);
     lv_obj_align(shadow, LV_ALIGN_BOTTOM_MID, 0, -22);
+    if (i == PET_COUNT) {                                // Mystery: a wrapped box with a question mark
+      static PresentArt pa;
+      pa = art_present_create(page, PET_ALIEN, PET_ALIEN, 0.9f);
+      lv_obj_align(pa.root, LV_ALIGN_CENTER, 0, -28);
+      lv_obj_t* q = ui_label(page, "?", &lv_font_montserrat_36, 0x2A1566);
+      lv_obj_align_to(q, pa.root, LV_ALIGN_BOTTOM_MID, 0, -14);
+      continue;
+    }
     PetArt* art = art_pet_create(page, (PetType)i, PICK_SCALE);
     lv_obj_align(art->root, LV_ALIGN_CENTER, 0, -12);
     art_set_mood(art, MOOD_HAPPY);
@@ -96,12 +116,12 @@ void ui_show_picker() {
   blurbLbl = ui_label(scr, "", &lv_font_montserrat_18, 0x9A9AA8);
   lv_obj_align(blurbLbl, LV_ALIGN_TOP_MID, 0, 392);
 
-  for (int i = 0; i < PET_COUNT; i++) {
+  for (int i = 0; i <= PET_COUNT; i++) {
     dots[i] = lv_obj_create(scr);
     ui_plain(dots[i]);
     lv_obj_set_style_radius(dots[i], LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(dots[i], LV_OPA_COVER, 0);
-    lv_obj_set_pos(dots[i], 205 - (PET_COUNT * 24) / 2 + i * 24 + 6, 428);
+    lv_obj_set_pos(dots[i], 205 - ((PET_COUNT + 1) * 24) / 2 + i * 24 + 6, 428);
   }
   unwrapBtn = ui_button(scr, "Pick this one!", 240, 50, 0xD62828, on_pick);
   lv_obj_align(unwrapBtn, LV_ALIGN_BOTTOM_MID, 0, -14);

@@ -72,7 +72,10 @@ void pet_hatch(uint32_t now) {
   pet_save();
 }
 
-void pet_release() { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; pet_save(); }
+void pet_release() {
+  if (pet.stage != STAGE_NONE) { uint8_t t = (uint8_t)pet.type; hw_store_write("lasttype", &t, 1); }   // Mystery never repeats this one
+  memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; pet_save();
+}
 
 bool pet_is_night() { return g_night; }
 bool pet_is_school() { return g_school; }

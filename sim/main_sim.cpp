@@ -90,8 +90,12 @@ int main(int argc, char** argv) {
   PetType type = (PetType)(argc > 3 ? atoi(argv[3]) : PET_ELF);
 
   if (sc == "picker") {
+    { uint8_t one = 1; hw_store_write("kidasked", &one, 1); uint8_t last = PET_ELF; hw_store_write("lasttype", &last, 1); }
     ui_start(); run(800); shot(N(out, "0").c_str());
     swipe(300, 200, 60, 200); swipe(300, 200, 60, 200); shot(N(out, "2").c_str());
+    for (int i = 0; i < 3; i++) swipe(300, 200, 60, 200);
+    shot(N(out, "mystery").c_str());
+    tap(205, 480); run(400); shot(N(out, "name").c_str());
   } else if (sc == "present") {              // the closed present: watch face, pet tile, feed, sleep
     sim_set_time(14, 0, 0);
     pet_adopt(type, hw_epoch()); ui_start(); run(600);
