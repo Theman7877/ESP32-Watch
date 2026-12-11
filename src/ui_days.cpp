@@ -15,6 +15,12 @@ static lv_obj_t *tileRef, *page, *listBox;
 static void (*backFn)();
 static long shownDn = -1;
 static void rebuild();
+static const uint8_t COUNT_OPTS[6] = {1, 2, 3, 5, 7, 10};
+static uint8_t showN = 0;
+static int days_count() {
+  if (!showN) { showN = 3; hw_store_read("dayscount", &showN, 1); if (showN < 1 || showN > 10) showN = 3; }
+  return showN;
+}
 static void page_config();
 static void page_events();
 
@@ -36,9 +42,8 @@ static int collect(Item* out, int max) {
     if (d >= 0) add(e->name, d, e->type);
   }
   for (int i = 1; i < n; i++) { Item k = out[i]; int j = i - 1; while (j >= 0 && out[j].days > k.days) { out[j + 1] = out[j]; j--; } out[j + 1] = k; }
-  int m = 0; uint8_t seen = 0;                              // one card per selected category: its next event
-  for (int i = 0; i < n; i++) if (!(seen & (1 << out[i].type))) { seen |= (uint8_t)(1 << out[i].type); out[m++] = out[i]; }
-  return m;
+  int cap = days_count();                                   // only the next few
+  return n < cap ? n : cap;
 }
 
 static void on_gear(lv_event_t*) { page_config(); }
@@ -230,9 +235,36 @@ static void sw_row(lv_obj_t* box, const char* name, uint32_t dot, bool on, lv_ev
   lv_obj_add_flag(sw, LV_OBJ_FLAG_GESTURE_BUBBLE);
   lv_obj_add_event_cb(sw, cb, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)tag);
 }
+static lv_obj_t* countBtn[6];
+static void refresh_count() {
+  for (int i = 0; i < 6; i++) {
+    bool on = days_count() == COUNT_OPTS[i];
+    lv_obj_set_style_bg_color(countBtn[i], lv_color_hex(on ? 0x2E5CB8 : 0x23262F), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(countBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
+  }
+}
+static void on_count(lv_event_t* e) {
+  showN = COUNT_OPTS[(int)(intptr_t)lv_event_get_user_data(e)];
+  hw_store_write("dayscount", &showN, 1);
+  refresh_count();
+}
 static void page_config() {
   lv_obj_t* p = open_page("Show");
   lv_obj_t* box = scroller(p);
+  ui_label(box, "How many upcoming events to show", &lv_font_montserrat_16, 0x9AA3B5);
+  {
+    lv_obj_t* row = lv_obj_create(box);
+    ui_plain(row);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(row, 370, 54);
+    lv_obj_add_flag(row, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    for (int i = 0; i < 6; i++) {
+      char b[4]; snprintf(b, sizeof b, "%d", COUNT_OPTS[i]);
+      countBtn[i] = ui_button(row, b, 56, 50, 0x23262F, on_count, (void*)(intptr_t)i);
+      lv_obj_set_pos(countBtn[i], i * 62, 2);
+    }
+    refresh_count();
+  }
   ui_label(box, "Types of events", &lv_font_montserrat_16, 0x9AA3B5);
   for (int t = 0; t < EV_TYPES; t++) {
     static const char* tn[EV_TYPES] = {"Birthdays", "School events", "Holidays", "Other events"};
