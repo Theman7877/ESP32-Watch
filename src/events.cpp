@@ -25,13 +25,28 @@ static int wday_of(long dn) { return (int)((((dn + 4) % 7) + 7) % 7); }
 struct OldFam { char name[13]; uint8_t mo, d; };
 struct OldDays { uint8_t version, flags, myMo, myD, nFam; OldFam fam[10]; };
 
+// The school calendar that ships on the watch (one-off events; name, month, day, year, extra days, no school?)
+static void seed_school() {
+  struct S { const char* n; uint8_t mo, d; uint16_t y; uint8_t span, off; };
+  static const S s[] = {
+    {"Half Day", 12, 17, 2026, 0, 0}, {"Winter Break", 12, 18, 2026, 17, 1}, {"Day Off", 1, 5, 2027, 0, 1},
+    {"Back to School", 1, 6, 2027, 0, 0}, {"MLK Day", 1, 18, 2027, 0, 1}, {"Presidents Day", 2, 15, 2027, 0, 1},
+    {"Spring Break", 3, 15, 2027, 4, 1}, {"Good Friday", 3, 26, 2027, 0, 1}, {"Last Half Day", 5, 26, 2027, 0, 0}};
+  for (const S& x : s) {
+    if (cfg.n >= EVENTS_MAX) break;
+    Event& e = cfg.ev[cfg.n++];
+    memset(&e, 0, sizeof e);
+    strncpy(e.name, x.n, sizeof e.name - 1); e.type = EV_SCHOOL; e.mo = x.mo; e.d = x.d; e.year = x.y; e.span = x.span; e.noSchool = x.off;
+  }
+}
+
 static void load() {
   if (loaded) return;
   loaded = true;
   EventsCfg c;
-  if (hw_store_read("events", &c, sizeof c) && c.version == 1 && c.n <= EVENTS_MAX) { cfg = c; return; }
+  if (hw_store_read("events", &c, sizeof c) && c.version == 2 && c.n <= EVENTS_MAX) { cfg = c; return; }
   memset(&cfg, 0, sizeof cfg);
-  cfg.version = 1; cfg.presets = 0x0F; cfg.typeMask = 0x0F;
+  cfg.version = 2; cfg.presets = 0x0F; cfg.typeMask = 0x0F;
   OldDays o;
   if (hw_store_read("days", &o, sizeof o) && o.version == 1 && o.nFam <= 10) {
     cfg.presets = o.flags & 0x0F;
@@ -46,8 +61,9 @@ static void load() {
       strncpy(e.name, o.fam[i].name, sizeof e.name - 1); e.type = EV_BIRTHDAY; e.mo = o.fam[i].mo; e.d = o.fam[i].d; e.yearly = 1;
     }
     if (!(o.flags & 32)) cfg.typeMask &= (uint8_t)~(1 << EV_BIRTHDAY);
-    hw_store_write("events", &cfg, sizeof cfg);
   }
+  seed_school();
+  hw_store_write("events", &cfg, sizeof cfg);
 }
 void events_save() { load(); hw_store_write("events", &cfg, sizeof cfg); }
 int events_count() { load(); return cfg.n; }
@@ -62,22 +78,26 @@ void events_remove(int i) {
 }
 
 // ---------------------------------------------------------------- queries
+static long start_dn(const Event& e, int yr) {          // first day of the event in year yr
+  int dd = (e.yearly && e.mo == 2 && e.d == 29 && !ev_leap(yr)) ? 28 : e.d;
+  return ev_dn(e.yearly ? yr : e.year, e.mo, dd);
+}
 bool event_on_date(const Event& e, int y, int m, int d) {
-  if (e.mo != m) return false;
-  if (e.yearly) return e.d == d || (e.mo == 2 && e.d == 29 && d == 28 && !ev_leap(y));
-  return e.year == y && e.d == d;
+  long t = ev_dn(y, m, d);
+  for (int yr = e.yearly ? y - 1 : e.year; yr <= (e.yearly ? y : e.year); yr++) {
+    long s = start_dn(e, yr);
+    if (t >= s && t <= s + e.span) return true;
+  }
+  return false;
 }
 int event_days_until(const Event& e, int y, int m, int d) {
+  if (event_on_date(e, y, m, d)) return 0;               // inside the event right now
   long today = ev_dn(y, m, d);
   if (e.yearly) {
-    for (int yr = y; yr <= y + 1; yr++) {
-      int dd = (e.mo == 2 && e.d == 29 && !ev_leap(yr)) ? 28 : e.d;
-      long c = ev_dn(yr, e.mo, dd) - today;
-      if (c >= 0) return (int)c;
-    }
+    for (int yr = y; yr <= y + 1; yr++) { long c = start_dn(e, yr) - today; if (c >= 0) return (int)c; }
     return 0;
   }
-  long c = ev_dn(e.year, e.mo, e.d) - today;
+  long c = start_dn(e, 0) - today;
   return c >= 0 ? (int)c : -1;
 }
 int events_on_date(int y, int m, int d, int* idx, int max) {

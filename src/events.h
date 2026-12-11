@@ -12,6 +12,7 @@ struct Event {
   uint8_t  yearly;      // 1 = every year, 0 = once (on `year`)
   uint8_t  noSchool;    // School events only: School Mode is paused that day
   uint16_t year;        // used when !yearly
+  uint8_t  span;        // extra days after the start (a break running several days)
 };
 
 const char* ev_type_name(int t);

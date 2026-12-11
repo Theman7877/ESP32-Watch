@@ -242,7 +242,7 @@ int main(int argc, char** argv) {
     T(340, 148); T(165, 178); T(205, 290);                                             // Done, School chip, No school
     shot(N(out, "filled").c_str());
     T(320, 47); shot(N(out, "saved").c_str());                                         // Save -> back to the day card
-    printf("events=%d name=%s type=%d noSchool=%d\n", events_count(), events_count() ? events_at(0)->name : "-", events_count() ? events_at(0)->type : -1, events_count() ? events_at(0)->noSchool : -1);
+    printf("events=%d name=%s type=%d noSchool=%d\n", events_count(), events_at(events_count()-1)->name, events_at(events_count()-1)->type, events_at(events_count()-1)->noSchool);
   } else if (sc == "noschool") {
     extern int sim_tones;
     hw_set_time(2026, 12, 15, 9, 30, 0);                                               // a Tuesday
