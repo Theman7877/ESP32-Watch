@@ -31,9 +31,14 @@ static void on_scroll(lv_event_t* e) {
   if (idx != (int)cur) select_pet(idx);
 }
 
-static void on_pick(lv_event_t*) {
-  pet_adopt(cur, hw_epoch());      // you receive it as a wrapped present
+static void named(const char* name) {
+  if (!name) return;                                   // cancelled: stay on the picker
+  pet_adopt(cur, hw_epoch());                          // you receive it as a wrapped present
+  pet_set_name(name);
   ui_show_main();
+}
+static void on_pick(lv_event_t*) {
+  ui_name_editor(scr, "Name your friend", cur, pet_random_name(cur, NULL), named);
 }
 
 void ui_show_picker() {

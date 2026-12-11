@@ -182,6 +182,17 @@ int main(int argc, char** argv) {
     sim_tiltv = -0.6f; run(800); shot(N(out, "left").c_str());
     sim_tiltv = 0.6f; run(800); shot(N(out, "right").c_str());
     game_set_controls(2); run(800); shot(N(out, "flipped").c_str());      // flipped: +0.6 now steers left
+  } else if (sc == "name") {
+    ui_start(); run(800);
+    swipe(300, 200, 60, 200); swipe(300, 200, 60, 200); swipe(300, 200, 60, 200);   // the dog
+    tap(205, 478); run(400); shot(N(out, "editor").c_str());                         // Pick this one!
+    tap(205, 148); run(200); shot(N(out, "surprise").c_str());                       // Surprise me
+    tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222); tap(358, 222);  // backspace x9
+    tap(65, 222); tap(70, 222); shot(N(out, "typed").c_str());                       // "q" "q"
+    tap(350, 148); run(600);                                                          // Done
+    printf("stage=%d name=%s type=%d\n", pet.stage, pet.name, pet.type);
+    pet_hatch(hw_epoch()); ui_start(); run(1200); go(3); run(500); shot(N(out, "pettile").c_str());
+    tap(205, 112); run(400); shot(N(out, "rename").c_str());                         // tap the name
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

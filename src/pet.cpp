@@ -1,6 +1,7 @@
 #include "pet.h"
 #include "hw.h"
 #include <string.h>
+#include <stdlib.h>
 
 PetState pet;
 PetSettings psettings = {2, 20, 10, 5, 0, 8, 15, 1, 1, 60};
@@ -194,5 +195,32 @@ void pet_game_treat() { pet.happy = clamp100(pet.happy + GAME_TREAT_FUN); }
 void pet_game_end() {
   float floor = pet.energy < 12 ? pet.energy : 12;        // never tired enough to run away
   pet.energy = pet.energy - 8 < floor ? floor : pet.energy - 8;
+  pet_save();
+}
+
+static const char* kNameLists[PET_COUNT][12] = {
+  {"Blip", "Zorp", "Zig", "Nova", "Orbit", "Pixel", "Quark", "Zap", "Gizmo", "Comet", "Bloop", "Zeeb"},
+  {"Jingle", "Tinsel", "Twinkle", "Pip", "Holly", "Nibbles", "Sprinkle", "Bell", "Jolly", "Frost", "Cocoa", "Snowy"},
+  {"Biscuit", "Buddy", "Waffles", "Scout", "Peanut", "Rex", "Daisy", "Ziggy", "Bean", "Rocket", "Maple", "Boomer"},
+  {"Mochi", "Whiskers", "Luna", "Pickles", "Mittens", "Noodle", "Pumpkin", "Smokey", "Tofu", "Miso", "Shadow", "Ginger"},
+  {"Clover", "Thumper", "Cotton", "Hopper", "Nutmeg", "Pip", "Bun", "Daisy", "Fluff", "Peaches", "Snowball", "Dot"},
+};
+const char* pet_random_name(PetType t, const char* avoid) {
+  const char* pick = kNameLists[t][0];
+  for (int tries = 0; tries < 8; tries++) {
+    pick = kNameLists[t][(unsigned)(rand() ^ hw_epoch()) % 12];
+    if (!avoid || strcmp(pick, avoid) != 0) break;
+  }
+  return pick;
+}
+void pet_set_name(const char* name) {
+  char b[sizeof(pet.name)];
+  size_t n = 0;
+  while (*name == ' ') name++;
+  while (*name && n < sizeof(b) - 1) b[n++] = *name++;
+  while (n && b[n - 1] == ' ') n--;
+  b[n] = 0;
+  if (!n) strncpy(b, pet_default_name(pet.type), sizeof(b) - 1), b[sizeof(b) - 1] = 0;
+  strcpy(pet.name, b);
   pet_save();
 }

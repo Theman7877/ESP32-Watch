@@ -250,7 +250,7 @@ static void pet_refresh() {
     lv_bar_set_value(hatchBar, pet_hatch_pct(), LV_ANIM_ON);
     lv_label_set_text_fmt(hatchPct, "%d%%", pet_hatch_pct());
   } else if (pet.stage == STAGE_PET) {
-    char b[40]; snprintf(b, sizeof b, "%s the %s", pet.name, pet_species(pet.type));
+    char b[48]; snprintf(b, sizeof b, "%s the %s " LV_SYMBOL_EDIT, pet.name, pet_species(pet.type));
     lv_label_set_text(titleLbl, b);
     if (pet_life_days()) lv_label_set_text_fmt(subLbl, "Day %d of %d", pet_day(), pet_life_days());
     else lv_label_set_text_fmt(subLbl, "Day %d", pet_day());
@@ -439,6 +439,16 @@ static void act_play(lv_event_t*) {
   eventBusy = true;                                        // hold hatch/run-away cards until the game is closed
   ui_game_open(petTile, game_exit);
   pet_refresh();
+}
+
+static void renamed(const char* name) {
+  eventBusy = false;
+  if (name) { pet_set_name(name); pet_refresh(); }
+}
+static void on_title_tap(lv_event_t*) {                    // tap the name to rename the pet
+  if (eventBusy || pet.stage != STAGE_PET) return;
+  eventBusy = true;
+  ui_name_editor(petTile, "Rename your pet", pet.type, pet.name, renamed);
 }
 
 static void act_pet(lv_event_t*) {
@@ -643,6 +653,9 @@ static void build_pet(lv_obj_t* tile) {
   }
   titleLbl = ui_label(tile, "", &lv_font_montserrat_24, 0xFFFFFF);
   lv_obj_align(titleLbl, LV_ALIGN_TOP_MID, 0, 98);
+  lv_obj_add_flag(titleLbl, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_ext_click_area(titleLbl, 14);
+  lv_obj_add_event_cb(titleLbl, on_title_tap, LV_EVENT_CLICKED, NULL);
   subLbl = ui_label(tile, "", &lv_font_montserrat_14, 0x9AA3B5);
   lv_obj_align(subLbl, LV_ALIGN_TOP_MID, 0, 410);
   hatchBar = hatchPct = hatchHint = NULL;

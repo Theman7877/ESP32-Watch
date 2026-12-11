@@ -90,3 +90,6 @@ void pet_learn(Trick t);
 bool pet_game_start();          // wakes the pet; false if it is too tired
 void pet_game_treat();          // +fun for each treat caught
 void pet_game_end();            // running is tiring
+
+const char* pet_random_name(PetType t, const char* avoid);   // a fresh suggestion for "Surprise me"
+void        pet_set_name(const char* name);                   // trims; empty -> the species default

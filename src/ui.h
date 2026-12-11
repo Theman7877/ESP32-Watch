@@ -7,6 +7,7 @@ void ui_main_teardown();
 // shared helpers between the UI files
 #include <stdint.h>
 #include <lvgl.h>
+#include "pet.h"
 uint8_t ui_brightness();
 void    ui_set_brightness(uint8_t v);
 void    ui_refresh_clock();
@@ -19,3 +20,6 @@ void    ui_set_face_style(uint8_t s);
 uint8_t game_controls();                 // 0 = tap, 1 = tilt, 2 = tilt (flipped)
 void    game_set_controls(uint8_t c);
 void    ui_game_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));
+
+// Name editor: on-screen keyboard over `parent`. cb gets the typed name, or NULL if cancelled.
+void    ui_name_editor(lv_obj_t* parent, const char* title, PetType type, const char* initial, void (*cb)(const char* name));
