@@ -193,6 +193,14 @@ int main(int argc, char** argv) {
     printf("stage=%d name=%s type=%d\n", pet.stage, pet.name, pet.type);
     pet_hatch(hw_epoch()); ui_start(); run(1200); go(3); run(500); shot(N(out, "pettile").c_str());
     tap(205, 112); run(400); shot(N(out, "rename").c_str());                         // tap the name
+  } else if (sc == "datetime") {
+    sim_set_time(14, 5, 9); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(4); shot(N(out, "list").c_str());
+    tap(205, 108); shot(N(out, "dt").c_str());
+    tap(205, 137); shot(N(out, "time").c_str());
+    tap(75, 48); run(200); shot(N(out, "back").c_str());
+    tap(205, 217); shot(N(out, "date").c_str());
+    tap(75, 48); run(200); tap(75, 48); run(200); shot(N(out, "list2").c_str());
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

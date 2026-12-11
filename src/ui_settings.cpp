@@ -10,6 +10,7 @@
 typedef void (*PageFn)();
 static lv_obj_t *tileRef, *page;
 static void build_list();
+static void page_datetime();
 
 // ---------------------------------------------------------------- page scaffolding
 static void (*backFn)();                                  // sub-pages of Pets go back to Pets, the rest to the list
@@ -30,8 +31,8 @@ static lv_obj_t* open_page(const char* title) {
   lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
   lv_obj_t* b = ui_button(page, LV_SYMBOL_LEFT "  Back", 130, 46, 0x23262F, on_back);
   lv_obj_align(b, LV_ALIGN_TOP_LEFT, 40, 24);
-  lv_obj_t* t = ui_label(page, title, &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 50, 32);
+  lv_obj_t* t = ui_label(page, title, strlen(title) > 8 ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0xFFFFFF);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 62, 34);
   return page;
 }
 
@@ -59,7 +60,7 @@ static void on_apply_time(lv_event_t*) {
   on_back(NULL);
 }
 static void page_time() {
-  lv_obj_t* p = open_page("Time");
+  lv_obj_t* p = open_page("Time"); backFn = page_datetime;
   char hs[200] = {0}, ms[400] = {0};
   for (int i = 0, n = 0; i < 24; i++) n += snprintf(hs + n, sizeof hs - n, i ? "\n%02d" : "%02d", i);
   for (int i = 0, n = 0; i < 60; i++) n += snprintf(ms + n, sizeof ms - n, i ? "\n%02d" : "%02d", i);
@@ -88,7 +89,7 @@ static void on_apply_date(lv_event_t*) {
   on_back(NULL);
 }
 static void page_date() {
-  lv_obj_t* p = open_page("Date");
+  lv_obj_t* p = open_page("Date"); backFn = page_datetime;
   static char mo[] = "Jan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug\nSep\nOct\nNov\nDec";
   char ds[120] = {0}, ys[200] = {0};
   for (int i = 1, n = 0; i <= 31; i++) n += snprintf(ds + n, sizeof ds - n, i > 1 ? "\n%d" : "%d", i);
@@ -102,6 +103,23 @@ static void page_date() {
   lv_obj_align(yearR, LV_ALIGN_TOP_LEFT, 256, 120);
   lv_obj_t* a = ui_button(p, "Set date", 260, 60, 0x2E9E5B, on_apply_date);
   lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 320);
+}
+
+// ---------------------------------------------------------------- Date & Time (one level deeper on purpose)
+static void row(int y, const char* name, const char* value, PageFn fn, int h);
+static void page_datetime() {
+  lv_obj_t* p = open_page("Date & Time");
+  WTime now = hw_now();
+  static const char* mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  char a[24], b[24];
+  snprintf(a, sizeof a, "%02d:%02d", now.h, now.mi);
+  snprintf(b, sizeof b, "%d %s %d", now.d, mon[(now.mo - 1) % 12], now.y);
+  lv_obj_t* save = tileRef; tileRef = p;
+  row(104, "Time", a, page_time, 66);
+  row(184, "Date", b, page_date, 66);
+  tileRef = save;
+  lv_obj_t* n = ui_label(p, "Tap one to change it.", &lv_font_montserrat_14, 0x6F7686);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 270);
 }
 
 // ---------------------------------------------------------------- Brightness
@@ -394,11 +412,10 @@ static void build_list() {
   snprintf(c, sizeof c, "%d%%", ui_brightness() * 100 / 255);
   snprintf(d, sizeof d, "%s", psettings.soundOn ? "On" : "Off");
   snprintf(e, sizeof e, "%s", psettings.schoolOn ? "School on" : "Sleep, grow");
-  row(72,  "Time",       a, page_time, 56);
-  row(134, "Date",       b, page_date, 56);
-  row(196, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 56);
-  row(258, "Brightness", c, page_brightness, 56);
-  row(320, "Sound",      d, page_sound, 56);
+  row(78,  "Date & Time", a, page_datetime, 60);
+  row(146, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 60);
+  row(214, "Brightness", c, page_brightness, 60);
+  row(282, "Sound",      d, page_sound, 60);
   {                                                       // quick on/off switch right in the list
     lv_obj_t* r = lv_obj_get_child(tileRef, -1);
     lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
@@ -414,7 +431,7 @@ static void build_list() {
       pet_settings_save();
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
-  row(382, "Pets",       e, page_pets, 56);
+  row(350, "Pets",       e, page_pets, 60);
 }
 
 void ui_build_settings(lv_obj_t* tile) {
