@@ -14,7 +14,7 @@ static const char* DAYS[]   = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 static const char* MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
 static lv_obj_t* tv;
-enum { TILE_TOOLS, TILE_CAL, TILE_WATCH, TILE_PET, TILE_SET };
+enum { TILE_TOOLS, TILE_DAYS, TILE_CAL, TILE_WATCH, TILE_PET, TILE_SET, TILE_COUNT };
 static uint8_t userBright = 180;
 static lv_timer_t* g_timers[8];
 static int g_ntimers = 0;
@@ -476,6 +476,12 @@ static void act_pet(lv_event_t*) {
 // ---- life-cycle events: hatch, run away, grow up
 static const char* AWAY_WHY[4] = {"hungry", "lonely", "worn out", "messy"};
 
+void ui_goto_days() {                                      // used by Settings > Days Until > "Take me there"
+  lv_display_trigger_activity(NULL);
+  ui_days_reset();                                         // never land on a half-open config page
+  if (tv) lv_tileview_set_tile_by_index(tv, TILE_DAYS, 0, LV_ANIM_ON);
+}
+
 static void goto_pet_tile() {
   lv_display_trigger_activity(NULL);
   lv_tileview_set_tile_by_index(tv, TILE_PET, 0, LV_ANIM_ON);
@@ -611,6 +617,7 @@ static void pet_timer(lv_timer_t*) {
   lastStepsSeen = st;
   pet_refresh();
   check_alerts();
+  ui_days_tick();
 
   if (!eventBusy) {
     if (pet.stage == STAGE_AWAY) { show_runaway(); return; }
@@ -913,15 +920,16 @@ void ui_show_main() {
   tv = lv_tileview_create(scr);
   lv_obj_set_style_bg_color(tv, lv_color_hex(0x000000), 0);
   lv_obj_set_scrollbar_mode(tv, LV_SCROLLBAR_MODE_OFF);
-  lv_obj_t* tiles[5];
-  for (int i = 0; i < 5; i++) {
-    lv_dir_t dir = (lv_dir_t)((i > 0 ? LV_DIR_LEFT : 0) | (i < 4 ? LV_DIR_RIGHT : 0));
+  lv_obj_t* tiles[TILE_COUNT];
+  for (int i = 0; i < TILE_COUNT; i++) {
+    lv_dir_t dir = (lv_dir_t)((i > 0 ? LV_DIR_LEFT : 0) | (i < TILE_COUNT - 1 ? LV_DIR_RIGHT : 0));
     tiles[i] = lv_tileview_add_tile(tv, i, 0, dir);
     lv_obj_set_scrollbar_mode(tiles[i], LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_color(tiles[i], lv_color_hex(0x000000), 0);
     lv_obj_set_style_bg_opa(tiles[i], LV_OPA_COVER, 0);
   }
   build_tools(tiles[TILE_TOOLS]);
+  ui_build_days(tiles[TILE_DAYS]);
   ui_build_calendar(tiles[TILE_CAL]);
   build_watch(tiles[TILE_WATCH]);
   build_pet(tiles[TILE_PET]);

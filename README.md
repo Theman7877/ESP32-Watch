@@ -21,7 +21,7 @@ stopwatch, timer, steps, battery, brightness, set-time).
   Serial command `B` plays a test melody.
 
 ## Screens (swipe left/right)
-Stopwatch/Timer | Calendar (tap a date for details) | Watch face | Pet | Settings (Time, Date, Brightness, Pets)
+Stopwatch/Timer | Days Until (gear = choose Thanksgiving, Christmas, Valentine's, 4th of July, my birthday, family birthdays) | Calendar (tap a date for details) | Watch face | Pet | Settings (Date & Time, My name, Watch face, Days Until > Take me there, Brightness, Sound, Pets)
 
 Pets are currently drawn from LVGL shapes (`src/art.cpp`); real sprite art can be swapped in later.
 

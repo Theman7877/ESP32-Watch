@@ -12,6 +12,11 @@ uint8_t ui_brightness();
 void    ui_set_brightness(uint8_t v);
 void    ui_refresh_clock();
 void    ui_build_calendar(lv_obj_t* tile);
+void    ui_build_days(lv_obj_t* tile);
+void    ui_goto_days();                  // jump to the Days Until screen
+void    ui_days_config();
+void    ui_days_reset();                 // back to the plain list                // open its "what to show" picker
+void    ui_days_tick();                  // call about once a second; refreshes when the date changes
 void    ui_build_settings(lv_obj_t* tile);
 uint8_t ui_face_style();                 // 0 = analog, 1 = pet face
 void    ui_set_face_style(uint8_t s);

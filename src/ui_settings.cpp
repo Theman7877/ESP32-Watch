@@ -386,8 +386,9 @@ static void page_pets() {
 // ---------------------------------------------------------------- the list
 static void on_row(lv_event_t* e) { ((PageFn)lv_event_get_user_data(e))(); }
 
+static lv_obj_t* rowHost;                                  // set while building the scrolling main list
 static void row(int y, const char* name, const char* value, PageFn fn, int h) {
-  lv_obj_t* r = lv_obj_create(tileRef);
+  lv_obj_t* r = lv_obj_create(rowHost ? rowHost : tileRef);
   ui_plain(r);
   lv_obj_set_size(r, 370, h);
   lv_obj_set_pos(r, 20, y);
@@ -406,6 +407,20 @@ static void row(int y, const char* name, const char* value, PageFn fn, int h) {
   lv_obj_align(v, LV_ALIGN_RIGHT_MID, -46, 0);
 }
 
+// ---------------------------------------------------------------- Days Until
+static void on_days_go(lv_event_t*)  { ui_goto_days(); }
+static void on_days_cfg(lv_event_t*) { ui_goto_days(); ui_days_config(); }
+static void page_days() {
+  lv_obj_t* p = open_page("Days Until");
+  lv_obj_t* n = ui_label(p, "A countdown screen to Christmas,\nbirthdays and more. It lives between\nthe stopwatch and the calendar.", &lv_font_montserrat_16, 0xB8BFCC);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 100);
+  lv_obj_t* g = ui_button(p, "Take me there", 330, 64, 0x2E9E5B, on_days_go);
+  lv_obj_align(g, LV_ALIGN_TOP_MID, 0, 210);
+  lv_obj_t* c = ui_button(p, "Choose what to show", 330, 56, 0x2E5CB8, on_days_cfg);
+  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 290);
+}
+
 static void build_list() {
   lv_obj_clean(tileRef);
   page = NULL;
@@ -421,13 +436,22 @@ static void build_list() {
   snprintf(c, sizeof c, "%d%%", ui_brightness() * 100 / 255);
   snprintf(d, sizeof d, "%s", psettings.soundOn ? "On" : "Off");
   snprintf(e, sizeof e, "%s", psettings.schoolOn ? "School on" : "Sleep, grow");
-  row(72,  "Date & Time", a, page_datetime, 56);
-  row(134, "My name",     kid_name()[0] ? kid_name() : "Not set", page_kid, 56);
-  row(196, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 56);
-  row(258, "Brightness", c, page_brightness, 56);
-  row(320, "Sound",      d, page_sound, 56);
+  lv_obj_t* lst = lv_obj_create(tileRef);                 // scrolls: there are more rows than fit
+  lv_obj_remove_style_all(lst);
+  lv_obj_set_size(lst, 410, 392);
+  lv_obj_set_pos(lst, 0, 62);
+  lv_obj_set_scroll_dir(lst, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(lst, LV_SCROLLBAR_MODE_OFF);
+  lv_obj_add_flag(lst, LV_OBJ_FLAG_GESTURE_BUBBLE);
+  rowHost = lst;
+  row(10,  "Date & Time", a, page_datetime, 56);
+  row(72,  "My name",     kid_name()[0] ? kid_name() : "Not set", page_kid, 56);
+  row(134, "Watch face",  ui_face_style() ? "Pet" : "Analog", page_face, 56);
+  row(196, "Days Until",  "", page_days, 56);
+  row(258, "Brightness",  c, page_brightness, 56);
+  row(320, "Sound",       d, page_sound, 56);
   {                                                       // quick on/off switch right in the list
-    lv_obj_t* r = lv_obj_get_child(tileRef, -1);
+    lv_obj_t* r = lv_obj_get_child(lst, -1);
     lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
     lv_obj_t* sw = lv_switch_create(r);
     lv_obj_set_size(sw, 60, 32);
@@ -441,7 +465,8 @@ static void build_list() {
       pet_settings_save();
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
-  row(382, "Pets",       e, page_pets, 56);
+  row(382, "Pets",        e, page_pets, 56);
+  rowHost = NULL;
 }
 
 void ui_build_settings(lv_obj_t* tile) {

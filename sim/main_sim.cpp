@@ -52,8 +52,13 @@ static void swipe(int x0, int y0, int x1, int y1, int ms = 300) {
 static void tap(int x, int y) { tx = x; ty = y; tdown = true; run(80); tdown = false; run(120); }
 
 
-static int curTile = 2;   // watch face
-static void go(int t) {
+static int curTile = 3;   // watch face (tiles: 0 tools, 1 days until, 2 calendar, 3 watch, 4 pet, 5 settings)
+static void goRaw(int target) {
+  while (curTile < target) { swipe(350, 250, 50, 250); curTile++; }
+  while (curTile > target) { swipe(50, 250, 350, 250); curTile--; }
+}
+static void go(int t) {   // legacy numbering: 0 tools, 1 calendar, 2 watch, 3 pet, 4 settings
+  t = t >= 1 ? t + 1 : t;
   while (curTile < t) { swipe(350, 250, 50, 250); curTile++; }
   while (curTile > t) { swipe(50, 250, 350, 250); curTile--; }
 }
@@ -214,6 +219,25 @@ int main(int argc, char** argv) {
     go(2); shot(N(out, "face").c_str());
     go(4); shot(N(out, "set").c_str());
     tap(205, 160); shot(N(out, "edit").c_str());
+  } else if (sc == "days") {
+    sim_set_time(14, 5, 9); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    goRaw(1); shot(N(out, "list").c_str());
+    tap(366, 38); shot(N(out, "cfg").c_str());                                        // gear
+    tap(205, 426); shot(N(out, "famEmpty").c_str());                                  // Family Birthdays row
+    tap(205, 112); shot(N(out, "famAdd").c_str());                                    // + Add birthday
+    tap(205, 120); run(300); shot(N(out, "nameEd").c_str()); tap(65, 222); tap(70, 222); tap(350, 148); run(300); shot(N(out, "named").c_str());   // name "Qq"
+    tap(205, 328); run(300); shot(N(out, "famBack").c_str());                         // Save -> Family list
+    tap(205, 112); run(300); tap(205, 120); run(300); tap(65, 222); tap(350, 148); run(300);   // second person "Q"
+    tap(205, 328); run(300); shot(N(out, "fam2").c_str());
+    tap(205, 112); run(300); shot(N(out, "edit").c_str());                            // edit first person
+    tap(205, 400); shot(N(out, "del1").c_str()); tap(205, 400); run(300); shot(N(out, "del2").c_str());   // delete (tap twice)
+    tap(75, 48); run(200);                                                            // back to Show
+    tap(205, 362); run(200); shot(N(out, "mydate").c_str());                          // My Birthday row
+    tap(205, 330); run(300);                                                          // Save (11 Dec = today)
+    tap(75, 48); run(300); shot(N(out, "main").c_str());
+    go(4); shot(N(out, "settings").c_str());
+    tap(205, 286); shot(N(out, "daysPage").c_str());
+    tap(205, 242); run(900); printf("jumped\n"); shot(N(out, "jumped").c_str());
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());
