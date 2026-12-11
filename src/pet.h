@@ -39,7 +39,7 @@ int  pet_life_days();   // 0 = never
 #define PLAY_ENERGY       10.0f   // energy spent per play (pets only; a present never tires)
 #define PLAY_FOOD          5.0f   // food spent per play
 #define CLEAN_FUN          3.0f   // bonus fun for a bath
-#define SLEEP_REST_PH     75.0f   // energy gained per hour asleep
+#define SLEEP_REST_PH    120.0f   // energy gained per hour asleep (10% in 5 minutes)
 #define DRAIN_FOOD_PET     6.0f   // % per hour
 #define DRAIN_FOOD_PRESENT 3.0f
 #define DRAIN_FUN          4.0f
