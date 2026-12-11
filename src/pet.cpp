@@ -3,9 +3,9 @@
 #include <string.h>
 
 PetState pet;
-PetSettings psettings = {10, 5};
+PetSettings psettings = {2, 20, 10, 5, 0, 8, 15, 1, 1, 60};
 static const uint32_t MAGIC = 0x50455433;  // "PET3"
-static bool g_night = false, g_nightKnown = false;
+static bool g_night = false, g_school = false, g_schedKnown = false;
 
 static const char* kSpecies[PET_COUNT] = {"Alien", "Elf", "Dog", "Cat", "Bunny"};
 static const char* kNames[PET_COUNT]   = {"Blip", "Jingle", "Biscuit", "Mochi", "Clover"};
@@ -32,10 +32,11 @@ void pet_load() {
 }
 void pet_settings_load() {
   PetSettings s;
-  if (hw_store_read("psettings", &s, sizeof(s)) && s.sleepHours >= 1 && s.sleepHours <= 12 &&
-      (s.growDays == 3 || s.growDays == 5 || s.growDays == 0)) psettings = s;
+  if (hw_store_read("psettings2", &s, sizeof(s)) && s.version == 2 && s.bedHour <= 23 &&
+      s.sleepHours >= 1 && s.sleepHours <= 12 && (s.growDays == 3 || s.growDays == 5 || s.growDays == 0) &&
+      s.schoolStart <= 23 && s.schoolEnd >= 1 && s.schoolEnd <= 24 && s.volume >= 10 && s.volume <= 100) psettings = s;
 }
-void pet_settings_save() { hw_store_write("psettings", &psettings, sizeof(psettings)); }
+void pet_settings_save() { hw_store_write("psettings2", &psettings, sizeof(psettings)); }
 int pet_life_days() { return psettings.growDays; }
 
 void pet_save() { hw_store_write("pet", &pet, sizeof(pet)); }
@@ -61,21 +62,30 @@ void pet_hatch(uint32_t now) {
 void pet_release() { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; pet_save(); }
 
 bool pet_is_night() { return g_night; }
+bool pet_is_school() { return g_school; }
 
-void pet_update_night(int hour) {
-  bool night = ((hour - PET_BED_HOUR + 24) % 24) < (int)psettings.sleepHours;
-  if (!g_nightKnown) {                      // first call after boot: compare with what we last saw
-    g_nightKnown = true;
+void pet_update_schedule(int hour, int wday) {
+  bool night = ((hour - psettings.bedHour + 24) % 24) < (int)psettings.sleepHours;
+  bool day = !psettings.schoolWeekdays || (wday >= 1 && wday <= 5);
+  bool school = psettings.schoolOn && day && !night && hour >= psettings.schoolStart && hour < psettings.schoolEnd;
+  if (!g_schedKnown) {                      // first call after boot: compare with what we last saw
+    g_schedKnown = true;
     uint8_t last = 0;
-    g_night = hw_store_read("night", &last, 1) ? (last != 0) : night;
+    if (hw_store_read("sched", &last, 1)) { g_night = last & 1; g_school = (last >> 1) & 1; }
+    else { g_night = night; g_school = school; }
   }
-  if (night == g_night) return;
-  g_night = night;
-  uint8_t v = night ? 1 : 0;
-  hw_store_write("night", &v, 1);
+  if (night == g_night && school == g_school) return;
+  bool nightChanged = night != g_night;
+  g_night = night; g_school = school;
+  uint8_t v = (night ? 1 : 0) | (school ? 2 : 0);
+  hw_store_write("sched", &v, 1);
   if (pet.stage != STAGE_PRESENT && pet.stage != STAGE_PET) return;
-  pet.sleeping = night;                     // bedtime -> asleep; morning -> awake and hungry
-  if (!night && pet.full > NIGHT_FLOOR) pet.full = NIGHT_FLOOR;
+  if (nightChanged) {                       // bedtime -> asleep; morning -> awake and hungry (or on to school)
+    if (!night && pet.full > NIGHT_FLOOR) pet.full = NIGHT_FLOOR;
+    pet.sleeping = night || school;
+  } else {
+    pet.sleeping = school;                  // school starts -> naps; school ends -> wakes up
+  }
   pet_save();
 }
 
@@ -93,13 +103,14 @@ void pet_tick(uint32_t now) {
     if (pet.sleeping) { float floor = v < NIGHT_FLOOR ? v : NIGHT_FLOOR; if (nv < floor) nv = floor; }
     v = clamp100(nv);
   };
-  drain(pet.full, pet.stage == STAGE_PRESENT ? 3 : 6);          // gentler while it is still a present
-  drain(pet.happy, 4); drain(pet.clean, 3);
+  const float k = g_school ? SCHOOL_DRAIN : 1.0f;                // School Mode: reduced needs
+  drain(pet.full, (pet.stage == STAGE_PRESENT ? 3 : 6) * k);    // gentler while it is still a present
+  drain(pet.happy, 4 * k); drain(pet.clean, 3 * k);
   if (pet.sleeping) {
     pet.energy = clamp100(pet.energy + 75 * h);                 // naps are 3x as restful
-    if (pet.energy >= 100 && !g_night) pet.sleeping = false;   // overnight: sleep in until morning
+    if (pet.energy >= 100 && !g_night && !g_school) pet.sleeping = false;   // night/school: sleep until the schedule says wake
   } else if (pet.stage == STAGE_PET) {                          // a present never gets tired
-    pet.energy = clamp100(pet.energy - 3 * h);
+    pet.energy = clamp100(pet.energy - 3 * k * h);
     if (pet.energy <= 5) pet.sleeping = true;                   // too tired: collapses into a nap
   }
 
@@ -118,7 +129,7 @@ void pet_tick(uint32_t now) {
     bool good = !pet.sleeping;
     for (float* v : bars) if (*v < HATCH_MIN) good = false;
     if (good) pet.hatchSecs += dt;
-  } else if (psettings.growDays && !pet.sleeping && now - pet.bornEpoch >= (uint32_t)psettings.growDays * 86400u) {
+  } else if (psettings.growDays && !pet.sleeping && now >= pet.bornEpoch && now - pet.bornEpoch >= (uint32_t)psettings.growDays * 86400u) {
     pet.stage = STAGE_GROWN; pet_save();
   }
 }
@@ -143,7 +154,7 @@ void pet_clean() { pet.sleeping = false; pet.clean = 100; pet.happy = clamp100(p
 
 bool pet_toggle_sleep() {
   if (pet.sleeping) { pet.sleeping = false; return true; }
-  if (pet.energy >= 95 && !g_night) return false;                // not tired
+  if (pet.energy >= 95 && !g_night && !g_school) return false;   // not tired
   pet.sleeping = true;
   return true;
 }
@@ -161,7 +172,7 @@ Mood pet_mood() {
 
 int pet_day() {
   if (pet.stage != STAGE_PET) return 0;
-  int d = (int)((pet.lastEpoch - pet.bornEpoch) / 86400u) + 1;
+  int d = pet.lastEpoch > pet.bornEpoch ? (int)((pet.lastEpoch - pet.bornEpoch) / 86400u) + 1 : 1;   // clock set back: day 1
   int cap = psettings.growDays ? psettings.growDays : 99;
   return d > cap ? cap : d;
 }

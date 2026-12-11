@@ -18,3 +18,8 @@ uint32_t hw_steps();                // steps today
 
 bool     hw_store_read(const char* key, void* buf, size_t len);
 void     hw_store_write(const char* key, const void* buf, size_t len);
+
+// Audio: play a short melody (freq Hz, 0 = rest; duration ms) through the speaker. Non-blocking; a new call replaces
+// whatever is playing. volume 0..100. Mute/quiet rules live in sound.cpp, not here.
+#define HW_TONES_MAX 16
+void     hw_tones(const uint16_t* freq, const uint16_t* ms, int n, int volume);

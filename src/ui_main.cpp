@@ -3,6 +3,7 @@
 #include "ui_common.h"
 #include "art.h"
 #include "pet.h"
+#include "sound.h"
 #include "hw.h"
 #include <math.h>
 #include <stdio.h>
@@ -267,14 +268,15 @@ static void act_feed(lv_event_t*) {
   bool ok = pet_feed();
   int kind = rand() % FOOD_COUNT;
   if (!ok) { show_toast("Not hungry!"); if (petArt) art_wiggle(petArt); else art_present_wiggle(&pres); act_after(900); }
-  else if (havePres) { art_present_feed(&pres, kind); act_after(1500); }
-  else { art_pet_eat(petArt, fx, kind, 56); act_after(1700); }
+  else if (havePres) { snd_play(SND_FEED); art_present_feed(&pres, kind); act_after(1500); }
+  else { snd_play(SND_FEED); art_pet_eat(petArt, fx, kind, 56); act_after(1700); }
   pet_refresh();
 }
 
 static void act_clean(lv_event_t*) {
   act_begin();
   pet_clean();
+  snd_play(SND_CLEAN);
   spawn_bubbles(9);
   if (petArt) art_wiggle(petArt); else art_present_wiggle(&pres);
   act_after(1200);
@@ -284,7 +286,7 @@ static void act_clean(lv_event_t*) {
 static void act_sleep(lv_event_t*) {
   act_begin();
   if (!pet_toggle_sleep()) { show_toast("Not tired!"); if (petArt) art_wiggle(petArt); act_after(900); }
-  else show_toast(pet.sleeping ? "Good night" : "Good morning!");
+  else { show_toast(pet.sleeping ? "Good night" : "Good morning!"); if (pet.sleeping) snd_play(SND_SLEEP); }
   zzzIn = 0;
   pet_refresh();
   if (!actTimer) act_after(300);
@@ -293,6 +295,7 @@ static void act_sleep(lv_event_t*) {
 static void do_dance() {
   act_begin();
   if (!pet_play()) { show_toast("Too tired!"); art_wiggle(petArt); act_after(900); pet_refresh(); return; }
+  snd_play(SND_PLAY);
   uint32_t ms = art_dance(petArt);
   art_notes(fx, petCx(), 150, 5);
   act_after(ms + 150);
@@ -320,6 +323,7 @@ static void teach_step(lv_timer_t* t) {
   } else {
     uint32_t ms = art_trick(petArt, teachTrick, false);
     pet_learn(teachTrick);
+    snd_play(SND_LEARN);
     char b[40]; snprintf(b, sizeof b, "Learned %s!", trick_name(teachTrick));
     show_toast(b);
     art_confetti(fx, petCx(), 200, 24);
@@ -381,7 +385,7 @@ static void open_trick_menu() {
 static void act_play(lv_event_t*) {
   if (pet.stage == STAGE_PRESENT) {
     act_begin();
-    if (pet_play()) { art_present_wiggle(&pres, 40); art_notes(fx, petCx(), 240, 4); act_after(900); }
+    if (pet_play()) { snd_play(SND_PLAY); art_present_wiggle(&pres, 40); art_notes(fx, petCx(), 240, 4); act_after(900); }
     else { show_toast("Too tired!"); act_after(900); }
     pet_refresh();
     return;
@@ -422,6 +426,7 @@ static void hatch_confetti_cb(lv_timer_t*) { art_confetti(fx, tile_cx(), 300, 42
 
 static void start_hatch() {
   eventBusy = true;
+  snd_play(SND_HATCH);
   goto_pet_tile();
   act_begin();
   if (hatchPct) lv_obj_add_flag(hatchPct, LV_OBJ_FLAG_HIDDEN);
@@ -466,6 +471,7 @@ static void on_leave(lv_event_t*) {
 
 static void show_runaway() {
   eventBusy = true;
+  snd_play(SND_AWAY);
   goto_pet_tile();
   act_begin();
   char title[48], body[160];
@@ -483,6 +489,7 @@ static void show_runaway() {
 
 static void show_graduation() {
   eventBusy = true;
+  snd_play(SND_GROWN);
   goto_pet_tile();
   act_begin();
   char title[48], body[200], tricks[120] = "";
@@ -500,13 +507,37 @@ static void show_graduation() {
 
 static void on_intro_ok(lv_event_t*) { if (card) { lv_obj_delete(card); card = NULL; } }
 
+// ---- calls for help: a soft beep when a bar falls under 30%, a louder one under 10%, then a reminder
+// every 15 / 5 minutes. Silent in School Mode and while the pet sleeps (see snd_play).
+static void check_alerts() {
+  static uint8_t level[4];
+  static uint32_t lastAlert;
+  if (pet.stage != STAGE_PET && pet.stage != STAGE_PRESENT) { for (auto& l : level) l = 0; return; }
+  float v[4] = {pet.full, pet.happy, pet.energy, pet.clean};
+  int worst = 0; bool rose = false;
+  for (int i = 0; i < 4; i++) {
+    int nl = v[i] < 10 ? 2 : (v[i] < 30 ? 1 : (v[i] > 40 ? 0 : level[i]));
+    if (nl > level[i]) rose = true;
+    level[i] = (uint8_t)nl;
+    if (nl > worst) worst = nl;
+  }
+  if (!worst) return;
+  uint32_t now = lv_tick_get();
+  bool due = now - lastAlert > (worst == 2 ? 300000u : 900000u);
+  if ((rose || due) && snd_play(worst == 2 ? SND_URGENT : SND_ALERT)) {
+    lastAlert = now;
+    lv_display_trigger_activity(NULL);                     // wake the screen so you can see what it needs
+  }
+}
+
 static void pet_timer(lv_timer_t*) {
-  pet_update_night(hw_now().h);
+  { WTime wt = hw_now(); pet_update_schedule(wt.h, wt.wday); }
   pet_tick(hw_epoch());
   uint32_t st = hw_steps();
   if (st > lastStepsSeen && pet.stage == STAGE_PET) pet_walk(st - lastStepsSeen);
   lastStepsSeen = st;
   pet_refresh();
+  check_alerts();
 
   if (!eventBusy) {
     if (pet.stage == STAGE_AWAY) { show_runaway(); return; }
@@ -700,15 +731,17 @@ static void tm_adjust(lv_event_t* e) {
   tm_refresh();
 }
 
+static uint32_t alarmAt;
 static void clock_timer(lv_timer_t*) {
   if (swRun) sw_refresh();
   if (tmRun) {
     if ((int32_t)(tmEnd - lv_tick_get()) <= 0) {
-      tmRun = false; tmLeft = 0; tmDoneAt = lv_tick_get();
+      tmRun = false; tmLeft = 0; tmDoneAt = lv_tick_get(); alarmAt = tmDoneAt; snd_play(SND_ALARM);
       lv_label_set_text(tmStartLbl, "Start");
     }
     tm_refresh();
   }
+  if (tmDoneAt && lv_tick_get() - alarmAt > 5000 && lv_tick_get() - tmDoneAt < 9000) { alarmAt = lv_tick_get(); snd_play(SND_ALARM); }
   if (tmDoneAt) {                                   // "time's up": flash for 10 s and keep screen awake
     lv_display_trigger_activity(NULL);
     bool on = ((lv_tick_get() - tmDoneAt) / 400) % 2 == 0;

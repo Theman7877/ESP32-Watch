@@ -13,7 +13,12 @@ stopwatch, timer, steps, battery, brightness, set-time).
 - Play: day 1 = dance. From day 2 Play opens a menu: perform known tricks, or teach one new trick per day.
 - It lives 5 days (Settings > Pets: 3 days / 5 days / never), then grows up and moves on.
 - **Any bar reaching 0 and it runs away** (it never dies). Overnight bars never fall below 40%, and it wakes up hungry (<= 40% food).
-- Sleeps 8 PM for N hours (Settings > Pets, max 12; default 10 h = until 6 AM).
+- Sleep: you choose the bedtime and the hours (Settings > Pets > Sleep, max 12 h; default 8 PM for 10 h).
+- **School Mode** (Settings > Pets > School Mode): during the chosen hours (default 8 AM-3 PM, Mon-Fri) the pet naps,
+  needs drain at a quarter speed, and **all sounds are off**.
+- **Sound** (Settings > Sound): on/off, volume, test. Alerts: a soft beep when a bar drops under 30%, a louder one under 10%,
+  repeated every 15 / 5 minutes. No pet alerts while it sleeps; the timer alarm still rings (but not in School Mode).
+  Serial command `B` plays a test melody.
 
 ## Screens (swipe left/right)
 Stopwatch/Timer | Calendar (tap a date for details) | Watch face | Pet | Settings (Time, Date, Brightness, Pets)

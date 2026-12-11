@@ -3,6 +3,11 @@
 #include "pin_config.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include "driver/i2s.h"
+#include "es8311.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <math.h>
 #include <Preferences.h>
 #include <time.h>
 #include <lvgl.h>
@@ -199,6 +204,10 @@ void hw_loop() {
     if (sscanf(l.c_str(), "T %d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) == 6) {
       hw_set_time(y, mo, d, h, mi, s);
       Serial.println("clock set");
+    } else if (l[0] == 'B') {                                    // "B": play a test melody (speaker check)
+      static const uint16_t f[] = {523, 659, 784, 1047}, ms[] = {120, 120, 120, 220};
+      hw_tones(f, ms, 4, 60);
+      Serial.println("beep");
     }
   }
 }
@@ -212,3 +221,86 @@ bool hw_store_read(const char* key, void* buf, size_t len) {
   return prefs.getBytesLength(key) == len && prefs.getBytes(key, buf, len) == len;
 }
 void hw_store_write(const char* key, const void* buf, size_t len) { prefs.putBytes(key, buf, len); }
+
+// ------------------------------------------------------------------ audio
+// ES8311 codec + NS4150 amp (enable on GPIO46). The codec/I2S are brought up on first use, from the audio task.
+#define AUDIO_RATE  16000
+static struct { uint16_t f[HW_TONES_MAX], ms[HW_TONES_MAX]; int n; int vol; volatile uint32_t gen; } aq;
+static TaskHandle_t audioTask = NULL;
+static bool audioReady = false;
+
+static bool audio_init() {
+  i2s_config_t cfg = {};
+  cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
+  cfg.sample_rate = AUDIO_RATE;
+  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
+  cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
+  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+  cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
+  cfg.dma_buf_count = 4;
+  cfg.dma_buf_len = 256;
+  cfg.tx_desc_auto_clear = true;
+  cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+  if (i2s_driver_install(I2S_NUM_0, &cfg, 0, NULL) != ESP_OK) return false;
+  i2s_pin_config_t pins = {};
+  pins.mck_io_num = 16; pins.bck_io_num = 41; pins.ws_io_num = 45; pins.data_out_num = 40; pins.data_in_num = I2S_PIN_NO_CHANGE;
+  if (i2s_set_pin(I2S_NUM_0, &pins) != ESP_OK) return false;
+  pinMode(46, OUTPUT); digitalWrite(46, LOW);
+  es8311_handle_t es = es8311_create(0, ES8311_ADDRESS_0);
+  if (!es) return false;
+  es8311_clock_config_t clk = {false, false, true, AUDIO_RATE * 256, AUDIO_RATE};
+  if (es8311_init(es, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK) return false;
+  es8311_sample_frequency_config(es, clk.mclk_frequency, clk.sample_frequency);
+  es8311_voice_volume_set(es, 80, NULL);
+  return true;
+}
+
+static void audio_run(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (!audioReady) { audioReady = audio_init(); Serial.printf("audio init %s\n", audioReady ? "ok" : "FAILED"); }
+    if (!audioReady) continue;
+    uint32_t gen;
+    do {
+      gen = aq.gen;
+      uint16_t f[HW_TONES_MAX], ms[HW_TONES_MAX]; int n = aq.n, vol = aq.vol;
+      memcpy(f, aq.f, sizeof f); memcpy(ms, aq.ms, sizeof ms);
+      digitalWrite(46, HIGH);                                   // amp on
+      static int16_t buf[256 * 2];
+      size_t wr;
+      memset(buf, 0, sizeof buf);
+      i2s_write(I2S_NUM_0, buf, sizeof buf, &wr, portMAX_DELAY);   // a moment of silence first: no pop
+      float amp = 14000.0f * (vol / 100.0f) * (vol / 100.0f) + 600.0f, ph = 0;
+      for (int i = 0; i < n && gen == aq.gen; i++) {
+        int total = (int)((long)ms[i] * AUDIO_RATE / 1000), done = 0;
+        while (done < total && gen == aq.gen) {
+          int chunk = total - done < 256 ? total - done : 256;
+          for (int k = 0; k < chunk; k++) {
+            int pos = done + k;
+            float env = 1.0f;                                    // 8 ms fade in/out avoids clicks
+            int fade = AUDIO_RATE / 125;
+            if (pos < fade) env = (float)pos / fade; else if (total - pos < fade) env = (float)(total - pos) / fade;
+            int16_t s = 0;
+            if (f[i]) { ph += 2.0f * (float)M_PI * f[i] / AUDIO_RATE; if (ph > 6.2831853f) ph -= 6.2831853f;
+                        s = (int16_t)(amp * env * (sinf(ph) + 0.25f * sinf(3 * ph)) * 0.8f); }
+            buf[2 * k] = buf[2 * k + 1] = s;
+          }
+          i2s_write(I2S_NUM_0, buf, chunk * 4, &wr, portMAX_DELAY);
+          done += chunk;
+        }
+      }
+      memset(buf, 0, sizeof buf);
+      i2s_write(I2S_NUM_0, buf, sizeof buf, &wr, portMAX_DELAY);
+      i2s_zero_dma_buffer(I2S_NUM_0);
+      digitalWrite(46, LOW);
+    } while (gen != aq.gen);                                      // replaced mid-play: start the new one
+  }
+}
+
+void hw_tones(const uint16_t* freq, const uint16_t* ms, int n, int volume) {
+  if (n > HW_TONES_MAX) n = HW_TONES_MAX;
+  if (!audioTask) xTaskCreatePinnedToCore(audio_run, "audio", 6144, NULL, 2, &audioTask, 0);
+  memcpy(aq.f, freq, n * 2); memcpy(aq.ms, ms, n * 2);
+  aq.n = n; aq.vol = volume; aq.gen++;
+  xTaskNotifyGive(audioTask);
+}

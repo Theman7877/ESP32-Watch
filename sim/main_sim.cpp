@@ -6,6 +6,7 @@
 #include <string>
 #include "../src/hw.h"
 #include "../src/pet.h"
+#include "../src/sound.h"
 #include "../src/ui.h"
 
 void sim_set_time(int, int, int);
@@ -60,7 +61,7 @@ static void go(int t) {
 static void ff(long secs, bool care) {
   for (long i = 0; i < secs; i++) {
     sim_add_seconds(1);
-    pet_update_night(hw_now().h);
+    { WTime w = hw_now(); pet_update_schedule(w.h, w.wday); }
     pet_tick(hw_epoch());
     if (care && i % 300 == 0 && !pet.sleeping) { pet.full = pet.happy = pet.clean = 100; if (pet.energy < 95) pet.energy = 100; }
   }
@@ -101,6 +102,51 @@ int main(int argc, char** argv) {
     run(1500); shot(N(out, "zzz1").c_str()); run(1500); shot(N(out, "zzz2").c_str());
     tap(55, 466); run(300); shot(N(out, "wake").c_str());   // Feed wakes it up (override)
     printf("sleeping after feed = %d\n", pet.sleeping);
+  } else if (sc == "sched") {                // selectable bedtime, School Mode, sound gating
+    extern int sim_tones;
+    hw_set_time(2026, 12, 11, 21, 59, 0);   // a Friday
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch());
+    psettings.bedHour = 22; psettings.sleepHours = 9; psettings.soundOn = 1; psettings.growDays = 0;
+    pet.full = pet.happy = pet.clean = 100; pet.energy = 100;
+    ff(30, false); printf("21:59:30 sleeping=%d night=%d\n", pet.sleeping, pet_is_night());
+    ff(60, false); printf("22:00:30 sleeping=%d night=%d\n", pet.sleeping, pet_is_night());
+    hw_set_time(2026, 12, 12, 6, 59, 0); ff(30, false); printf("06:59:30 sleeping=%d\n", pet.sleeping);
+    ff(60, false); printf("07:00:30 sleeping=%d full=%.0f\n", pet.sleeping, pet.full);
+    // School Mode, Friday 08:00-15:00
+    psettings.schoolOn = 1; psettings.schoolStart = 8; psettings.schoolEnd = 15; psettings.schoolWeekdays = 1;
+    pet.full = pet.happy = pet.clean = 100; pet.energy = 100; pet.sleeping = false;
+    hw_set_time(2026, 12, 18, 7, 59, 30); ff(60, false);   // a Friday
+    printf("08:00:30 school=%d sleeping=%d\n", pet_is_school(), pet.sleeping);
+    float f0 = pet.full, h0 = pet.happy;
+    ff(3 * 3600, false);
+    printf("after 3h school: food %.1f -> %.1f (normal would be -18), fun %.1f -> %.1f (normal -12) sleeping=%d stage=%d\n", f0, pet.full, h0, pet.happy, pet.sleeping, pet.stage);
+    int before = sim_tones;
+    bool a = snd_play(SND_FEED), b = snd_play(SND_ALARM), c2 = snd_play(SND_HATCH);
+    printf("in school: feed=%d alarm=%d hatch=%d tones=%d (all must be 0)\n", a, b, c2, sim_tones - before);
+    hw_set_time(2026, 12, 18, 14, 59, 30); ff(60, false);
+    printf("15:00:30 school=%d sleeping=%d\n", pet_is_school(), pet.sleeping);
+    before = sim_tones; bool d2 = snd_play(SND_FEED); printf("after school: feed=%d tones=%d\n", d2, sim_tones - before);
+    pet.sleeping = true; before = sim_tones; bool e2 = snd_play(SND_ALERT); bool f2 = snd_play(SND_ALARM);
+    printf("pet asleep: alert=%d (0) alarm=%d (1)\n", e2, f2); pet.sleeping = false;
+    psettings.soundOn = 0; printf("sound off: feed=%d alarm=%d (0 0)\n", snd_play(SND_FEED), snd_play(SND_ALARM)); psettings.soundOn = 1;
+    hw_set_time(2026, 12, 19, 9, 59, 30); pet.sleeping = false; ff(60, false);   // Saturday
+    printf("Saturday 10:00 school=%d (0: weekdays only)\n", pet_is_school());
+    // alerts through the UI
+    psettings.schoolOn = 0; hw_set_time(2026, 12, 21, 12, 0, 0); ff(5, false); pet.full = pet.happy = pet.clean = pet.energy = 100; ui_start(); run(600); go(3); tap(205, 452); run(300);
+    before = sim_tones; pet.full = 25; run(2200); printf("food 25%%: tones=%d (>=1)\n", sim_tones - before);
+    before = sim_tones; pet.full = 8; run(2200); printf("food 8%%: tones=%d (>=1)\n", sim_tones - before);
+    before = sim_tones; run(5000); printf("no repeat right away: tones=%d (0)\n", sim_tones - before);
+  } else if (sc == "setpages") {
+    sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); psettings.schoolOn = 1; ui_start(); run(600);
+    go(4); shot(N(out, "list").c_str());
+    tap(205, 384); shot(N(out, "pets").c_str());           // Pets
+    tap(205, 119); shot(N(out, "sleep").c_str());          // Sleep
+    tap(355, 245); tap(355, 245); tap(260, 245); shot(N(out, "sleep2").c_str());   // bedtime +, hours
+    tap(75, 48); run(200);                                 // back to Pets
+    tap(205, 187); shot(N(out, "school").c_str());         // School Mode
+    tap(75, 48); run(200); shot(N(out, "pets2").c_str());
+    tap(75, 48); run(200); tap(205, 312); shot(N(out, "sound").c_str());           // Sound
+    printf("start=%d end=%d bed=%d hours=%d\n", psettings.schoolStart, psettings.schoolEnd, psettings.bedHour, psettings.sleepHours);
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

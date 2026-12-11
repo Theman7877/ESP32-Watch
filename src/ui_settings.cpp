@@ -3,19 +3,25 @@
 #include "ui_common.h"
 #include "hw.h"
 #include "pet.h"
+#include "sound.h"
 #include <stdio.h>
 #include <string.h>
 
+typedef void (*PageFn)();
 static lv_obj_t *tileRef, *page;
 static void build_list();
 
 // ---------------------------------------------------------------- page scaffolding
+static void (*backFn)();                                  // sub-pages of Pets go back to Pets, the rest to the list
 static void on_back(lv_event_t*) {
   if (page) { lv_obj_delete(page); page = NULL; }
+  if (backFn) { void (*f)() = backFn; backFn = NULL; f(); return; }
   build_list();                                           // refresh the values shown in the list
 }
 
 static lv_obj_t* open_page(const char* title) {
+  if (page) { lv_obj_delete(page); page = NULL; }
+  backFn = NULL;
   page = lv_obj_create(tileRef);
   ui_plain(page);
   lv_obj_set_size(page, 410, 502);
@@ -124,32 +130,138 @@ static void page_brightness() {
   lv_obj_align(note, LV_ALIGN_TOP_MID, 0, 300);
 }
 
-// ---------------------------------------------------------------- Pets
-static lv_obj_t *sleepVal, *sleepNote, *growBtn[3];
-static lv_obj_t* newPetLbl;
-static uint32_t armedAt = 0;
-
+// ---------------------------------------------------------------- shared bits for the pet/sound pages
 static void fmt_hour(char* out, size_t n, int h) {
   int hh = h % 24;
   snprintf(out, n, "%d %s", hh % 12 == 0 ? 12 : hh % 12, hh < 12 ? "AM" : "PM");
 }
+static void set_toggle(lv_obj_t* b, const char* name, bool on) {
+  char t[48]; snprintf(t, sizeof t, "%s: %s", name, on ? "On" : "Off");
+  lv_label_set_text(lv_obj_get_child(b, 0), t);
+  lv_obj_set_style_bg_color(b, lv_color_hex(on ? 0x2E9E5B : 0x3A3F4D), 0);
+}
+// "Label   [-]  value  [+]" on one row. tag identifies which value the buttons change.
+typedef void (*StepFn)(int tag, int dir);
+static StepFn stepFn;
+static void on_step(lv_event_t* e) { int v = (int)(intptr_t)lv_event_get_user_data(e); stepFn(v >> 1, (v & 1) ? 1 : -1); }
+static lv_obj_t* stepper(lv_obj_t* p, const char* label, int y, int tag) {
+  lv_obj_t* l = ui_label(p, label, &lv_font_montserrat_20, 0xFFFFFF);
+  lv_obj_align(l, LV_ALIGN_TOP_LEFT, 40, y + 14);
+  lv_obj_t* m = ui_button(p, "-", 56, 50, 0x23262F, on_step, (void*)(intptr_t)(tag << 1));
+  lv_obj_align(m, LV_ALIGN_TOP_LEFT, 160, y);
+  lv_obj_t* v = ui_label(p, "", &lv_font_montserrat_24, 0xFFD43B);
+  lv_obj_align(v, LV_ALIGN_TOP_LEFT, 226, y + 12);
+  lv_obj_set_width(v, 80);
+  lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_t* pl = ui_button(p, "+", 56, 50, 0x23262F, on_step, (void*)(intptr_t)((tag << 1) | 1));
+  lv_obj_align(pl, LV_ALIGN_TOP_LEFT, 314, y);
+  return v;
+}
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+static void page_pets();
+// ---------------------------------------------------------------- Sleep (bedtime + length)
+static lv_obj_t *bedVal, *hrsVal, *sleepNote;
 static void refresh_sleep() {
   char a[12], b[12], buf[64];
-  fmt_hour(a, sizeof a, PET_BED_HOUR);
-  fmt_hour(b, sizeof b, PET_BED_HOUR + psettings.sleepHours);
-  lv_label_set_text_fmt(sleepVal, "%d h", psettings.sleepHours);
-  snprintf(buf, sizeof buf, "Sleeps %s to %s", a, b);
+  fmt_hour(a, sizeof a, psettings.bedHour);
+  fmt_hour(b, sizeof b, psettings.bedHour + psettings.sleepHours);
+  lv_label_set_text(bedVal, a);
+  lv_label_set_text_fmt(hrsVal, "%d h", psettings.sleepHours);
+  snprintf(buf, sizeof buf, "Goes to bed at %s, wakes at %s", a, b);
   lv_label_set_text(sleepNote, buf);
 }
-static void on_sleep_adj(lv_event_t* e) {
-  int d = (int)(intptr_t)lv_event_get_user_data(e);
-  int v = psettings.sleepHours + d;
-  if (v < 1) v = 1;
-  if (v > 12) v = 12;
-  psettings.sleepHours = (uint8_t)v;
+static void sleep_step(int tag, int dir) {
+  if (tag == 0) psettings.bedHour = (uint8_t)((psettings.bedHour + 24 + dir) % 24);
+  else psettings.sleepHours = (uint8_t)clampi(psettings.sleepHours + dir, 1, 12);
   pet_settings_save();
   refresh_sleep();
 }
+static void page_sleep() {
+  lv_obj_t* p = open_page("Sleep"); backFn = page_pets;
+  stepFn = sleep_step;
+  bedVal = stepper(p, "Bedtime", 120, 0);
+  hrsVal = stepper(p, "Hours", 196, 1);
+  sleepNote = ui_label(p, "", &lv_font_montserrat_16, 0x9AA3B5);
+  lv_obj_align(sleepNote, LV_ALIGN_TOP_MID, 0, 276);
+  lv_obj_t* n2 = ui_label(p, "Up to 12 hours. Wakes up hungry.", &lv_font_montserrat_14, 0x6F7686);
+  lv_obj_align(n2, LV_ALIGN_TOP_MID, 0, 306);
+  refresh_sleep();
+}
+
+// ---------------------------------------------------------------- School Mode
+static lv_obj_t *schoolBtn, *daysBtn, *startVal, *endVal;
+static void refresh_school() {
+  char a[12];
+  set_toggle(schoolBtn, "School Mode", psettings.schoolOn);
+  set_toggle(daysBtn, "Mon-Fri only", psettings.schoolWeekdays);
+  fmt_hour(a, sizeof a, psettings.schoolStart); lv_label_set_text(startVal, a);
+  fmt_hour(a, sizeof a, psettings.schoolEnd);   lv_label_set_text(endVal, a);
+}
+static void school_step(int tag, int dir) {
+  if (tag == 0) psettings.schoolStart = (uint8_t)clampi(psettings.schoolStart + dir, 0, psettings.schoolEnd - 1);
+  else psettings.schoolEnd = (uint8_t)clampi(psettings.schoolEnd + dir, psettings.schoolStart + 1, 24);
+  pet_settings_save();
+  refresh_school();
+}
+static void on_school(lv_event_t*) { psettings.schoolOn = !psettings.schoolOn; pet_settings_save(); refresh_school(); }
+static void on_days(lv_event_t*)   { psettings.schoolWeekdays = !psettings.schoolWeekdays; pet_settings_save(); refresh_school(); }
+static void page_school() {
+  lv_obj_t* p = open_page("School"); backFn = page_pets;
+  stepFn = school_step;
+  schoolBtn = ui_button(p, "", 330, 56, 0x3A3F4D, on_school);
+  lv_obj_align(schoolBtn, LV_ALIGN_TOP_MID, 0, 92);
+  startVal = stepper(p, "Starts", 168, 0);
+  endVal   = stepper(p, "Ends", 238, 1);
+  daysBtn = ui_button(p, "", 330, 56, 0x3A3F4D, on_days);
+  lv_obj_align(daysBtn, LV_ALIGN_TOP_MID, 0, 306);
+  lv_obj_t* n = ui_label(p, "Your pet naps, makes no sounds,\nand needs much less care.", &lv_font_montserrat_14, 0x9AA3B5);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 376);
+  refresh_school();
+}
+
+// ---------------------------------------------------------------- Sound
+static lv_obj_t *soundBtn, *volLbl;
+static void on_sound(lv_event_t*) { psettings.soundOn = !psettings.soundOn; pet_settings_save(); set_toggle(soundBtn, "Sound", psettings.soundOn); }
+static void on_vol(lv_event_t* e) {
+  psettings.volume = (uint8_t)lv_slider_get_value((lv_obj_t*)lv_event_get_target(e));
+  lv_label_set_text_fmt(volLbl, "Volume  %d%%", psettings.volume);
+}
+static void on_vol_done(lv_event_t*) { pet_settings_save(); }
+static void on_test(lv_event_t*) { snd_test(); }
+static void page_sound() {
+  lv_obj_t* p = open_page("Sound");
+  soundBtn = ui_button(p, "", 330, 56, 0x3A3F4D, on_sound);
+  lv_obj_align(soundBtn, LV_ALIGN_TOP_MID, 0, 96);
+  set_toggle(soundBtn, "Sound", psettings.soundOn);
+  volLbl = ui_label(p, "", &lv_font_montserrat_20, 0xFFFFFF);
+  lv_label_set_text_fmt(volLbl, "Volume  %d%%", psettings.volume);
+  lv_obj_align(volLbl, LV_ALIGN_TOP_LEFT, 40, 184);
+  lv_obj_t* sl = lv_slider_create(p);
+  lv_obj_set_size(sl, 310, 16);
+  lv_obj_align(sl, LV_ALIGN_TOP_MID, 0, 232);
+  lv_slider_set_range(sl, 10, 100);
+  lv_slider_set_value(sl, psettings.volume, LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(sl, lv_color_hex(0xFFD43B), LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(sl, lv_color_hex(0xFFFFFF), LV_PART_KNOB);
+  lv_obj_set_style_pad_all(sl, 10, LV_PART_KNOB);
+  lv_obj_add_event_cb(sl, on_vol, LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_add_event_cb(sl, on_vol_done, LV_EVENT_RELEASED, NULL);
+  lv_obj_t* t = ui_button(p, "Test sound", 220, 52, 0x2E5CB8, on_test);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 292);
+  lv_obj_t* n = ui_label(p, "Your pet calls when it needs care.\nSilent in School Mode and while it sleeps.", &lv_font_montserrat_14, 0x9AA3B5);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 366);
+}
+
+// ---------------------------------------------------------------- Pets (sub-menu)
+static lv_obj_t* growBtn[3];
+static lv_obj_t* newPetLbl;
+static uint32_t armedAt = 0;
+static void page_pets();
+static void row(int y, const char* name, const char* value, void (*fn)(), int h = 68);
+
 static const int GROW_OPTS[3] = {3, 5, 0};
 static void refresh_grow() {
   for (int i = 0; i < 3; i++) {
@@ -173,32 +285,24 @@ static void on_new_pet(lv_event_t*) {
 
 static void page_pets() {
   lv_obj_t* p = open_page("Pets");
-  // --- sleep hours
-  lv_obj_t* l1 = ui_label(p, "Sleep hours", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 40, 96);
-  lv_obj_t* m = ui_button(p, "-", 70, 60, 0x23262F, on_sleep_adj, (void*)(intptr_t)-1);
-  lv_obj_align(m, LV_ALIGN_TOP_LEFT, 40, 128);
-  sleepVal = ui_label(p, "", &lv_font_montserrat_36, 0xFFD43B);
-  lv_obj_align(sleepVal, LV_ALIGN_TOP_MID, 0, 134);
-  lv_obj_t* pl = ui_button(p, "+", 70, 60, 0x23262F, on_sleep_adj, (void*)(intptr_t)1);
-  lv_obj_align(pl, LV_ALIGN_TOP_RIGHT, -40, 128);
-  sleepNote = ui_label(p, "", &lv_font_montserrat_14, 0x9AA3B5);
-  lv_obj_align(sleepNote, LV_ALIGN_TOP_MID, 0, 192);
-  lv_obj_t* mx = ui_label(p, "Up to 12 hours", &lv_font_montserrat_14, 0x6F7686);
-  lv_obj_align(mx, LV_ALIGN_TOP_MID, 0, 214);
-  refresh_sleep();
-  // --- time to grow
+  char a[12], b[12], sv[40], cv[40];
+  fmt_hour(a, sizeof a, psettings.bedHour);
+  snprintf(sv, sizeof sv, "%s, %dh", a, psettings.sleepHours);
+  fmt_hour(a, sizeof a, psettings.schoolStart); fmt_hour(b, sizeof b, psettings.schoolEnd);
+  if (psettings.schoolOn) snprintf(cv, sizeof cv, "%s-%s", a, b); else snprintf(cv, sizeof cv, "Off");
+  // rows are created on the page itself
+  lv_obj_t* save = tileRef; tileRef = p;
+  row(88,  "Sleep",       sv, page_sleep, 62);
+  row(156, "School Mode", cv, page_school, 62);
+  tileRef = save;
   lv_obj_t* l2 = ui_label(p, "Time to grow", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 258);
+  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 238);
   static const char* names[3] = {"3 days", "5 days", "Never"};
   for (int i = 0; i < 3; i++) {
-    growBtn[i] = ui_button(p, names[i], 102, 56, 0x23262F, on_grow, (void*)(intptr_t)i);
-    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 292);
+    growBtn[i] = ui_button(p, names[i], 102, 52, 0x23262F, on_grow, (void*)(intptr_t)i);
+    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 270);
   }
   refresh_grow();
-  lv_obj_t* gn = ui_label(p, "After this long your pet grows up and moves on.", &lv_font_montserrat_14, 0x6F7686);
-  lv_obj_align(gn, LV_ALIGN_TOP_MID, 0, 358);
-  // --- new pet
   lv_obj_t* nb = ui_button(p, "", 320, 54, 0x8E2A2A, on_new_pet);
   newPetLbl = lv_obj_get_child(nb, 0);
   lv_label_set_text(newPetLbl, "Get a new present");
@@ -208,13 +312,12 @@ static void page_pets() {
 }
 
 // ---------------------------------------------------------------- the list
-typedef void (*PageFn)();
 static void on_row(lv_event_t* e) { ((PageFn)lv_event_get_user_data(e))(); }
 
-static void row(int y, const char* name, const char* value, PageFn fn) {
+static void row(int y, const char* name, const char* value, PageFn fn, int h) {
   lv_obj_t* r = lv_obj_create(tileRef);
   ui_plain(r);
-  lv_obj_set_size(r, 370, 68);
+  lv_obj_set_size(r, 370, h);
   lv_obj_set_pos(r, 20, y);
   lv_obj_set_style_radius(r, 18, 0);
   lv_obj_set_style_bg_color(r, lv_color_hex(0x15171D), 0);
@@ -238,16 +341,17 @@ static void build_list() {
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 22);
   WTime now = hw_now();
   static const char* mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-  char a[24], b[24], c[24], d[32];
+  char a[24], b[24], c[24], d[32], e[32];
   snprintf(a, sizeof a, "%02d:%02d", now.h, now.mi);
   snprintf(b, sizeof b, "%d %s %d", now.d, mon[(now.mo - 1) % 12], now.y);
   snprintf(c, sizeof c, "%d%%", ui_brightness() * 100 / 255);
-  if (psettings.growDays) snprintf(d, sizeof d, "%dh sleep, %dd", psettings.sleepHours, psettings.growDays);
-  else snprintf(d, sizeof d, "%dh sleep, no growing", psettings.sleepHours);
-  row(82,  "Time",       a, page_time);
-  row(162, "Date",       b, page_date);
-  row(242, "Brightness", c, page_brightness);
-  row(322, "Pets",       d, page_pets);
+  snprintf(d, sizeof d, "%s", psettings.soundOn ? "On" : "Off");
+  snprintf(e, sizeof e, "%s", psettings.schoolOn ? "School on" : "Sleep, grow");
+  row(78,  "Time",       a, page_time, 60);
+  row(146, "Date",       b, page_date, 60);
+  row(214, "Brightness", c, page_brightness, 60);
+  row(282, "Sound",      d, page_sound, 60);
+  row(350, "Pets",       e, page_pets, 60);
 }
 
 void ui_build_settings(lv_obj_t* tile) {

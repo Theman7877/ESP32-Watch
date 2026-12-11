@@ -14,17 +14,26 @@ enum Trick : uint8_t { TRICK_SPIN, TRICK_BOW, TRICK_ROLL, TRICK_FLIP, TRICK_MOON
 #define HATCH_SECS      (3 * 3600)   // time with every bar >= HATCH_MIN needed to hatch
 #define HATCH_MIN       90.0f
 #define NIGHT_FLOOR     40.0f        // bars never drop below this while asleep, and food is <= this at wake-up
-#define PET_BED_HOUR    20           // bedtime; how long it sleeps is a setting (default 10 h -> wakes at 06:00)
 
 // User-adjustable pet settings (persisted separately from the pet itself)
 struct PetSettings {
-  uint8_t sleepHours;   // 1..12
-  uint8_t growDays;     // 3, 5, or 0 = never grows up
+  uint8_t version;       // layout marker
+  uint8_t bedHour;       // 0..23, when it goes to bed (default 20 = 8 PM)
+  uint8_t sleepHours;    // 1..12
+  uint8_t growDays;      // 3, 5, or 0 = never grows up
+  uint8_t schoolOn;      // School Mode: naps during the day, quiet, reduced needs
+  uint8_t schoolStart;   // hour 0..23
+  uint8_t schoolEnd;     // hour 1..24 (exclusive)
+  uint8_t schoolWeekdays;// 1 = Monday to Friday only
+  uint8_t soundOn;       // master switch for beeps and alerts
+  uint8_t volume;        // 10..100
 };
 extern PetSettings psettings;
 void pet_settings_load();
 void pet_settings_save();
 int  pet_life_days();   // 0 = never
+
+#define SCHOOL_DRAIN    0.25f        // School Mode: bars fall at a quarter of the usual speed
 
 struct PetState {
   uint32_t magic;
@@ -56,8 +65,9 @@ void pet_adopt(PetType t, uint32_t nowEpoch);   // receive a wrapped present
 void pet_hatch(uint32_t nowEpoch);              // present -> living pet
 void pet_release();                             // forget the pet (after run-away / growing up / reset)
 
-void pet_update_night(int hour);                // bedtime / wake-up transitions
+void pet_update_schedule(int hour, int wday);   // bedtime / school / wake-up transitions (wday 0 = Sunday)
 bool pet_is_night();
+bool pet_is_school();                           // School Mode is on and it is school time now
 void pet_tick(uint32_t nowEpoch);               // drain, hatching progress, ageing, run-away
 void pet_walk(uint32_t steps);
 
