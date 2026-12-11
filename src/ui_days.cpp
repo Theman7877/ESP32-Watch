@@ -36,7 +36,9 @@ static int collect(Item* out, int max) {
     if (d >= 0) add(e->name, d, e->type);
   }
   for (int i = 1; i < n; i++) { Item k = out[i]; int j = i - 1; while (j >= 0 && out[j].days > k.days) { out[j + 1] = out[j]; j--; } out[j + 1] = k; }
-  return n;
+  int m = 0; uint8_t seen = 0;                              // one card per selected category: its next event
+  for (int i = 0; i < n; i++) if (!(seen & (1 << out[i].type))) { seen |= (uint8_t)(1 << out[i].type); out[m++] = out[i]; }
+  return m;
 }
 
 static void on_gear(lv_event_t*) { page_config(); }
@@ -64,7 +66,7 @@ static void rebuild() {
   static Item items[EVENTS_MAX + PRESET_COUNT];
   int n = collect(items, EVENTS_MAX + PRESET_COUNT);
   if (!n) {
-    lv_obj_t* e = ui_label(tileRef, "Nothing to count down to.\nTap the gear to choose,\nor add an event.", &lv_font_montserrat_20, 0x8A91A0);
+    lv_obj_t* e = ui_label(tileRef, "Nothing to count down to.\nTap the gear to choose\nwhat to show.", &lv_font_montserrat_20, 0x8A91A0);
     lv_obj_set_style_text_align(e, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(e, LV_ALIGN_CENTER, 0, 0);
     return;
