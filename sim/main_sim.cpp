@@ -333,6 +333,14 @@ int main(int argc, char** argv) {
     go(1); shot(N(out, "cal").c_str());
     tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
     tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "oldsave") {                // a save from before PetState grew still loads
+    sim_set_time(14, 0, 0); pet_adopt(PET_CAT, hw_epoch()); pet_hatch(hw_epoch()); pet.tricks = 5; pet_set_name("Mimi"); pet_save();
+    PetState big = pet; size_t shortLen = sizeof(PetState) - sizeof(pet.spare);
+    hw_store_write("pet", &big, shortLen);                       // what an older build stored
+    memset(&pet, 0, sizeof pet); pet_load();
+    printf("old save: name=%s type=%d stage=%d tricks=%d (Mimi 3 2 5)\n", pet.name, pet.type, pet.stage, pet.tricks);
+    uint8_t junk[8] = {1,2,3,4,5,6,7,8}; hw_store_write("pet", junk, 8); pet_load();
+    printf("bad save: stage=%d (0 = none)\n", pet.stage);
   } else if (sc == "swipeback") {
     sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
     go(4); run(300); tap(205, 286); run(500); shot(N(out, "page").c_str());          // Days Until page

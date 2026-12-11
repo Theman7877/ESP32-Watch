@@ -50,6 +50,10 @@ struct PetState {
   uint16_t tricks;                       // learned-trick bitmask
   uint8_t  trickDay;                     // last pet-day a trick was taught (0 = never)
   uint8_t  awayStat;                     // which bar hit zero (0 food, 1 fun, 2 energy, 3 clean)
+  // SAVE COMPATIBILITY: only ever append new fields (take them from `spare`, or add after it). Saves from older
+  // builds are shorter and load with the new fields zeroed, so 0 must always be a sane default. Change MAGIC in
+  // pet.cpp only for a change that cannot work that way (reordering, resizing, or changing meaning).
+  uint8_t  spare[16];
 };
 extern PetState pet;
 

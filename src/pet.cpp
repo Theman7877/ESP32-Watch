@@ -30,7 +30,9 @@ static float clamp100(float v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 void pet_load() {
   pet_settings_load();
   PetState tmp;
-  if (hw_store_read("pet", &tmp, sizeof(tmp)) && tmp.magic == MAGIC) pet = tmp;
+  memset(&tmp, 0, sizeof tmp);
+  size_t have = hw_store_read_prefix("pet", &tmp, sizeof tmp);   // an older, shorter save still loads
+  if (have >= sizeof(uint32_t) && tmp.magic == MAGIC) pet = tmp;
   else { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; }
 }
 void pet_settings_load() {

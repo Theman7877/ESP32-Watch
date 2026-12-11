@@ -256,6 +256,16 @@ bool hw_store_read(const char* key, void* buf, size_t len) {
   return prefs.getBytesLength(key) == len && prefs.getBytes(key, buf, len) == len;
 }
 void hw_store_write(const char* key, const void* buf, size_t len) { prefs.putBytes(key, buf, len); }
+size_t hw_store_read_prefix(const char* key, void* buf, size_t len) {
+  size_t have = prefs.getBytesLength(key);
+  if (!have) return 0;
+  uint8_t* tmp = (uint8_t*)malloc(have);
+  if (!tmp) return 0;
+  size_t got = prefs.getBytes(key, tmp, have);
+  if (got == have) memcpy(buf, tmp, have < len ? have : len); else have = 0;
+  free(tmp);
+  return have;
+}
 
 // ------------------------------------------------------------------ audio
 // ES8311 codec + NS4150 amp (enable on GPIO46). The codec/I2S are brought up on first use, from the audio task.

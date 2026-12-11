@@ -21,6 +21,9 @@ uint8_t  hw_buttons();              // side-button presses since the last call (
 
 bool     hw_store_read(const char* key, void* buf, size_t len);
 void     hw_store_write(const char* key, const void* buf, size_t len);
+// Reads up to `len` bytes of whatever is stored (an older, shorter save is fine); returns how many bytes the stored blob had, 0 if none.
+// The caller zeroes `buf` first, so fields added since that save come back as 0.
+size_t   hw_store_read_prefix(const char* key, void* buf, size_t len);
 
 // Audio: play a short melody (freq Hz, 0 = rest; duration ms) through the speaker. Non-blocking; a new call replaces
 // whatever is playing. volume 0..100. Mute/quiet rules live in sound.cpp, not here.

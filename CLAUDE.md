@@ -12,8 +12,9 @@ Host simulator for UI work (no hardware): `sim/build.sh <lvgl-9.3.0 root>`, then
 - The simulator renders UI only; it does not exercise the real display/touch drivers. Verify on hardware.
 - Set clock over USB serial: `T 2026-12-11 14:05:09`.
 
-## Pet rules live in `src/pet.cpp` (+ `PetSettings`: sleep hours, grow days); UI in `src/ui_main.cpp`,
+## Pet rules live in `src/pet.cpp` (+ `PetSettings`: sleep hours, grow days); UI: `ui_main.cpp` (tileview glue, dimming, buttons, back), `ui_watch.cpp`, `ui_pet.cpp`, `ui_tools.cpp` (shared decls in `ui_internal.h`),
 `ui_calendar.cpp`, `ui_settings.cpp`; art/animations in `src/art.cpp`.
-Saved-state `magic` in pet.cpp must change when `PetState` layout changes (old saves are then ignored, not misread).
+Saved pet: only append fields to `PetState` (use `spare`); older, shorter saves load with new fields zeroed. Change `magic` in pet.cpp only
+for a non-append change (old saves are then ignored, not misread). Events/settings blobs carry their own `version`.
 Simulator scenarios (`sim/main_sim.cpp`): present, hatch, pet, end, away, night, cal, settings. They fast-forward the pet's
 clock with `ff()`; tap coordinates: Feed x=55, Play 154, Sleep 253, Clean 352 (y=466).

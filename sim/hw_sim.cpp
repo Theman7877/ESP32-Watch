@@ -39,6 +39,12 @@ bool hw_store_read(const char* k, void* b, size_t n) {
   memcpy(b, it->second.data(), n); return true;
 }
 void hw_store_write(const char* k, const void* b, size_t n) { kv[k].assign((const uint8_t*)b, (const uint8_t*)b + n); }
+size_t hw_store_read_prefix(const char* k, void* b, size_t n) {
+  auto it = kv.find(k);
+  if (it == kv.end()) return 0;
+  memcpy(b, it->second.data(), it->second.size() < n ? it->second.size() : n);
+  return it->second.size();
+}
 
 int sim_tones = 0;
 void hw_tones(const uint16_t* f, const uint16_t* ms, int n, int vol) { sim_tones++; printf("SND first=%d n=%d vol=%d\n", n ? f[0] : 0, n, vol); }
