@@ -63,10 +63,13 @@ void ui_name_editor(lv_obj_t* parent, const char* title, PetType type, const cha
   lv_textarea_set_text(n.ta, initial);
   lv_obj_add_event_cb(n.ta, on_text, LV_EVENT_VALUE_CHANGED, NULL);
 
-  lv_obj_t* b1 = ui_button(n.root, "Back", 88, 46, 0x555B6B, on_back);
+  bool kid = type == PET_COUNT;                                            // asking for the child's own name
+  lv_obj_t* b1 = ui_button(n.root, kid ? "Skip" : "Back", 88, 46, 0x555B6B, on_back);
   lv_obj_align(b1, LV_ALIGN_TOP_LEFT, 40, 124);
-  lv_obj_t* b2 = ui_button(n.root, "Surprise me", 140, 46, 0x5B5BD6, on_surprise);
-  lv_obj_align(b2, LV_ALIGN_TOP_MID, 0, 124);
+  if (!kid) {
+    lv_obj_t* b2 = ui_button(n.root, "Surprise me", 140, 46, 0x5B5BD6, on_surprise);
+    lv_obj_align(b2, LV_ALIGN_TOP_MID, 0, 124);
+  }
   lv_obj_t* b3 = ui_button(n.root, "Done", 88, 46, 0x2E9E5B, on_done);
   lv_obj_align(b3, LV_ALIGN_TOP_RIGHT, -40, 124);
 

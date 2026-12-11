@@ -22,4 +22,5 @@ void    game_set_controls(uint8_t c);
 void    ui_game_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));
 
 // Name editor: on-screen keyboard over `parent`. cb gets the typed name, or NULL if cancelled.
+void    ui_rebuild_face();               // after the kid's name changes
 void    ui_name_editor(lv_obj_t* parent, const char* title, PetType type, const char* initial, void (*cb)(const char* name));

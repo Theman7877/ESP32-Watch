@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 PetState pet;
+static char g_kid[16];
 PetSettings psettings = {2, 20, 10, 5, 0, 8, 15, 1, 1, 60};
 static const uint32_t MAGIC = 0x50455433;  // "PET3"
 static bool g_night = false, g_school = false, g_schedKnown = false;
@@ -32,10 +33,20 @@ void pet_load() {
   else { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; }
 }
 void pet_settings_load() {
+  hw_store_read("kidname", g_kid, sizeof g_kid); g_kid[sizeof g_kid - 1] = 0;
   PetSettings s;
   if (hw_store_read("psettings2", &s, sizeof(s)) && s.version == 2 && s.bedHour <= 23 &&
       s.sleepHours >= 1 && s.sleepHours <= 12 && (s.growDays == 3 || s.growDays == 5 || s.growDays == 0) &&
       s.schoolStart <= 23 && s.schoolEnd >= 1 && s.schoolEnd <= 24 && s.volume >= 10 && s.volume <= 100) psettings = s;
+}
+const char* kid_name() { return g_kid; }
+void kid_set_name(const char* name) {
+  while (*name == ' ') name++;
+  size_t n = strlen(name);
+  if (n > sizeof g_kid - 1) n = sizeof g_kid - 1;
+  while (n && name[n - 1] == ' ') n--;
+  memcpy(g_kid, name, n); g_kid[n] = 0;
+  hw_store_write("kidname", g_kid, sizeof g_kid);
 }
 void pet_settings_save() { hw_store_write("psettings2", &psettings, sizeof(psettings)); }
 int pet_life_days() { return psettings.growDays; }

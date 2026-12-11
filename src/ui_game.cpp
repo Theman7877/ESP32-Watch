@@ -167,7 +167,11 @@ static void show_start() {
 
 static void show_over(int gained) {
   lv_obj_t* c = make_card(300);
-  lv_obj_t* t = ui_label(c, best > 0 && g.treats >= best && g.treats > 0 ? "New best!" : "Nice run!", &lv_font_montserrat_28, 0xFFD43B);
+  bool rec = best > 0 && g.treats >= best && g.treats > 0;
+  char hd[48];
+  if (kid_name()[0]) snprintf(hd, sizeof hd, rec ? "New best, %s!" : "Nice run, %s!", kid_name());
+  else snprintf(hd, sizeof hd, rec ? "New best!" : "Nice run!");
+  lv_obj_t* t = ui_label(c, hd, strlen(hd) > 14 ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0xFFD43B);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 14);
   char b[96]; snprintf(b, sizeof b, "Treats: %d\nFun +%d\nBest: %d", g.treats, gained, (int)best);
   lv_obj_t* l = ui_label(c, b, &lv_font_montserrat_20, 0xFFFFFF);

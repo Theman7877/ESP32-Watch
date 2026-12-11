@@ -201,6 +201,19 @@ int main(int argc, char** argv) {
     tap(75, 48); run(200); shot(N(out, "back").c_str());
     tap(205, 217); shot(N(out, "date").c_str());
     tap(75, 48); run(200); tap(75, 48); run(200); shot(N(out, "list2").c_str());
+  } else if (sc == "kid") {
+    ui_start(); run(900); shot(N(out, "ask").c_str());                              // first run: "What's your name?"
+    for (int i = 0; i < 3; i++) tap(65 + i * 0, 222);                               // "qqq" just to see typing works
+    lv_obj_t* ta = NULL; (void)ta;
+    tap(350, 148); run(500);                                                         // Done
+    printf("kid=[%s]\n", kid_name());
+    kid_set_name("Kalynn");
+    swipe(300, 200, 60, 200); tap(205, 478); run(400); tap(350, 148); run(800);      // pick the alien, keep its name
+    tap(205, 452); run(300);
+    printf("stage=%d pet=%s\n", pet.stage, pet.name);
+    go(2); shot(N(out, "face").c_str());
+    go(4); shot(N(out, "set").c_str());
+    tap(205, 160); shot(N(out, "edit").c_str());
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

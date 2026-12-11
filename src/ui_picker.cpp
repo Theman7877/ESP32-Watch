@@ -41,6 +41,12 @@ static void on_pick(lv_event_t*) {
   ui_name_editor(scr, "Name your friend", cur, pet_random_name(cur, NULL), named);
 }
 
+static void kid_named(const char* name) {
+  uint8_t one = 1;
+  hw_store_write("kidasked", &one, 1);                 // asked once; skipping is fine
+  if (name) kid_set_name(name);
+}
+
 void ui_show_picker() {
   ui_main_teardown();
   lv_obj_t* old = lv_screen_active();
@@ -102,4 +108,7 @@ void ui_show_picker() {
   select_pet(0);
 
   lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_FADE_ON, 250, 0, old != NULL && old != scr);
+  uint8_t asked = 0;
+  hw_store_read("kidasked", &asked, 1);
+  if (!asked && !kid_name()[0]) ui_name_editor(scr, "What's your name?", PET_COUNT, "", kid_named);
 }

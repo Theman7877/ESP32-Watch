@@ -33,6 +33,11 @@ static PetArt* facePet;
 static PresentArt facePres;
 static bool faceHasPres = false;
 static lv_obj_t* watchTile;
+static void kid_label(lv_obj_t* tile) {                  // the child's name across the top of the watch face
+  if (!kid_name()[0]) return;
+  lv_obj_t* k = ui_label(tile, kid_name(), &lv_font_montserrat_18, 0xFFD43B);
+  lv_obj_align(k, LV_ALIGN_TOP_MID, 0, 6);
+}
 static int lastSec = -1;
 static uint8_t faceStyle = 0;                   // 0 = analog, 1 = big digital time over the pet
 
@@ -76,10 +81,11 @@ static void update_watch() {
 // Pet face: no dial, just the pet (or its present) with a big time and date across the top.
 static void build_pet_face(lv_obj_t* tile) {
   hHand = mHand = sHand = NULL; face = NULL;
+  kid_label(tile);
   digital = ui_label(tile, "", &lv_font_montserrat_48, 0xFFFFFF);
-  lv_obj_align(digital, LV_ALIGN_TOP_MID, 0, 24);
+  lv_obj_align(digital, LV_ALIGN_TOP_MID, 0, 34);
   dateLbl = ui_label(tile, "", &lv_font_montserrat_28, 0x9AA3B5);
-  lv_obj_align(dateLbl, LV_ALIGN_TOP_MID, 0, 86);
+  lv_obj_align(dateLbl, LV_ALIGN_TOP_MID, 0, 94);
   facePet = NULL; faceHasPres = false;
   if (pet.stage == STAGE_PRESENT) {
     facePres = art_present_create(tile, pet.type, pet.type, 1.0f, 0);
@@ -102,6 +108,7 @@ static void build_pet_face(lv_obj_t* tile) {
 static void build_watch(lv_obj_t* tile) {
   watchTile = tile;
   if (faceStyle == 1) { build_pet_face(tile); return; }
+  kid_label(tile);
   batLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
   lv_obj_align(batLbl, LV_ALIGN_TOP_LEFT, 50, 20);
   stepLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
@@ -355,7 +362,9 @@ static void teach_step(lv_timer_t* t) {
     uint32_t ms = art_trick(petArt, teachTrick, false);
     pet_learn(teachTrick);
     snd_play(SND_LEARN);
-    char b[40]; snprintf(b, sizeof b, "Learned %s!", trick_name(teachTrick));
+    char b[64];
+    if (kid_name()[0]) snprintf(b, sizeof b, "%s taught %s!", kid_name(), trick_name(teachTrick));
+    else snprintf(b, sizeof b, "Learned %s!", trick_name(teachTrick));
     show_toast(b);
     art_confetti(fx, petCx(), 200, 24);
     seqTimer = NULL;
@@ -443,7 +452,11 @@ static void act_play(lv_event_t*) {
 
 static void renamed(const char* name) {
   eventBusy = false;
-  if (name) { pet_set_name(name); pet_refresh(); }
+  if (name) {
+    pet_set_name(name); pet_refresh();
+    char b[64]; snprintf(b, sizeof b, kid_name()[0] ? "Great name, %s!" : "Great name!", kid_name());
+    show_toast(b);
+  }
 }
 static void on_title_tap(lv_event_t*) {                    // tap the name to rename the pet
   if (eventBusy || pet.stage != STAGE_PET) return;
@@ -473,7 +486,9 @@ static void hatch_done(void*) {
   pet_hatch(hw_epoch());
   art_set_mood(pres.pet, MOOD_HAPPY);
   art_idle_bob(pres.pet, 8, -(int)(96 * PRES_SCALE));
-  lv_obj_t* t = ui_label(fx, "It hatched!", &lv_font_montserrat_28, 0xFFE27A);
+  char hb[48];
+  if (kid_name()[0]) snprintf(hb, sizeof hb, "It hatched, %s!", kid_name()); else snprintf(hb, sizeof hb, "It hatched!");
+  lv_obj_t* t = ui_label(fx, hb, &lv_font_montserrat_28, 0xFFE27A);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 96);
   lv_timer_t* tm = lv_timer_create(hatch_rebuild_cb, 2600, NULL);
   lv_timer_set_repeat_count(tm, 1);
@@ -548,14 +563,16 @@ static void show_graduation() {
   snd_play(SND_GROWN);
   goto_pet_tile();
   act_begin();
-  char title[48], body[200], tricks[120] = "";
+  char title[48], body[240], tricks[120] = "";
   for (int i = 0; i < TRICK_COUNT; i++) if (pet_knows((Trick)i)) {
     if (tricks[0]) strncat(tricks, ", ", sizeof tricks - strlen(tricks) - 1);
     strncat(tricks, trick_name((Trick)i), sizeof tricks - strlen(tricks) - 1);
   }
   snprintf(title, sizeof title, "%s grew up!", pet.name);
-  snprintf(body, sizeof body, "After %d wonderful days it is off on its own adventure.%s%s",
-           pet_life_days(), tricks[0] ? "\nTricks learned: " : "", tricks);
+  char cong[40] = "";
+  if (kid_name()[0]) snprintf(cong, sizeof cong, "Congrats %s! ", kid_name());
+  snprintf(body, sizeof body, "%sAfter %d wonderful days it is off on its own adventure.%s%s",
+           cong, pet_life_days(), tricks[0] ? "\nTricks learned: " : "", tricks);
   art_grow(petArt);
   art_confetti(fx, tile_cx(), 250, 40);
   make_card(title, body, "Wave goodbye", on_leave, 0x2E9E5B);
@@ -738,9 +755,15 @@ static void maybe_show_intro() {
   uint32_t now = hw_epoch();
   if (pet.stage == STAGE_PRESENT && pet.hatchSecs < 5 && now - pet.giftEpoch < 180 && introFor != pet.giftEpoch) {
     introFor = pet.giftEpoch;
-    make_card("A present for you!",
-              "Take care of it. Keep Food, Fun, Energy and Clean at 90% or more for about 3 hours and it will hatch.",
-              "Got it", on_intro_ok, 0x2E9E5B);
+    char ti[48], bo[160];
+    if (kid_name()[0]) {
+      snprintf(ti, sizeof ti, "Congrats, %s!", kid_name());
+      snprintf(bo, sizeof bo, "You named your pet %s! Keep every bar at 90%% or more for about 3 hours and it will hatch.", pet.name);
+    } else {
+      snprintf(ti, sizeof ti, "A present for you!");
+      snprintf(bo, sizeof bo, "Take care of it. Keep Food, Fun, Energy and Clean at 90%% or more for about 3 hours and it will hatch.");
+    }
+    make_card(ti, bo, "Got it", on_intro_ok, 0x2E9E5B);
     lv_obj_set_size(card, 340, 250);
   }
 }
@@ -850,6 +873,12 @@ void ui_set_brightness(uint8_t v) {
   hw_store_write("bright", &userBright, 1);
 }
 void ui_refresh_clock() { lastSec = -1; update_watch(); }
+void ui_rebuild_face() {
+  if (!watchTile) return;
+  lv_obj_clean(watchTile);
+  facePet = NULL; faceHasPres = false; hHand = NULL;
+  build_watch(watchTile);
+}
 uint8_t ui_face_style() { return faceStyle; }
 void ui_set_face_style(uint8_t s) {
   if (s == faceStyle) return;

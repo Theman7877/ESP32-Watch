@@ -122,6 +122,13 @@ static void page_datetime() {
   lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 270);
 }
 
+// ---------------------------------------------------------------- Kid's name
+static void kid_done(const char* name) {
+  if (name) { kid_set_name(name); ui_rebuild_face(); }
+  build_list();
+}
+static void page_kid() { ui_name_editor(tileRef, "What's your name?", PET_COUNT, kid_name(), kid_done); }
+
 // ---------------------------------------------------------------- Brightness
 static lv_obj_t* brightLbl;
 static void on_bright(lv_event_t* e) {
@@ -402,7 +409,9 @@ static void row(int y, const char* name, const char* value, PageFn fn, int h) {
 static void build_list() {
   lv_obj_clean(tileRef);
   page = NULL;
-  lv_obj_t* t = ui_label(tileRef, "Settings", &lv_font_montserrat_28, 0xFFFFFF);
+  char hd[40];
+  if (kid_name()[0]) snprintf(hd, sizeof hd, "%s's Settings", kid_name()); else snprintf(hd, sizeof hd, "Settings");
+  lv_obj_t* t = ui_label(tileRef, hd, strlen(hd) > 14 ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0xFFFFFF);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 22);
   WTime now = hw_now();
   static const char* mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -412,10 +421,11 @@ static void build_list() {
   snprintf(c, sizeof c, "%d%%", ui_brightness() * 100 / 255);
   snprintf(d, sizeof d, "%s", psettings.soundOn ? "On" : "Off");
   snprintf(e, sizeof e, "%s", psettings.schoolOn ? "School on" : "Sleep, grow");
-  row(78,  "Date & Time", a, page_datetime, 60);
-  row(146, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 60);
-  row(214, "Brightness", c, page_brightness, 60);
-  row(282, "Sound",      d, page_sound, 60);
+  row(72,  "Date & Time", a, page_datetime, 56);
+  row(134, "My name",     kid_name()[0] ? kid_name() : "Not set", page_kid, 56);
+  row(196, "Watch face", ui_face_style() ? "Pet" : "Analog", page_face, 56);
+  row(258, "Brightness", c, page_brightness, 56);
+  row(320, "Sound",      d, page_sound, 56);
   {                                                       // quick on/off switch right in the list
     lv_obj_t* r = lv_obj_get_child(tileRef, -1);
     lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
@@ -431,7 +441,7 @@ static void build_list() {
       pet_settings_save();
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
-  row(350, "Pets",       e, page_pets, 60);
+  row(382, "Pets",       e, page_pets, 56);
 }
 
 void ui_build_settings(lv_obj_t* tile) {
