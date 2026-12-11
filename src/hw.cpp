@@ -1,0 +1,215 @@
+// Device implementation of hw.h for the Waveshare ESP32-S3-Touch-AMOLED-2.06.
+#include "hw.h"
+#include "pin_config.h"
+#include <Arduino.h>
+#include <Wire.h>
+#include <Preferences.h>
+#include <time.h>
+#include <lvgl.h>
+#include <Arduino_GFX_Library.h>
+#include <Arduino_DriveBus_Library.h>
+#include <SensorPCF85063.hpp>
+#include <SensorQMI8658.hpp>
+#include <XPowersLib.h>
+
+// ---------------------------------------------------------------- display
+static Arduino_DataBus* bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1,
+                                                    LCD_SDIO2, LCD_SDIO3);
+static Arduino_CO5300* gfx = new Arduino_CO5300(bus, LCD_RESET, 0 /*rotation*/, LCD_WIDTH, LCD_HEIGHT,
+                                             22, 0, 0, 0);
+
+// ---------------------------------------------------------------- touch
+static std::shared_ptr<Arduino_IIC_DriveBus> iicBus =
+    std::make_shared<Arduino_HWIIC>(IIC_SDA, IIC_SCL, &Wire);
+static void touchIrq();
+static std::unique_ptr<Arduino_IIC> touch(
+    new Arduino_FT3x68(iicBus, FT3168_DEVICE_ADDRESS, DRIVEBUS_DEFAULT_VALUE, TP_INT, touchIrq));
+static void touchIrq() { touch->IIC_Interrupt_Flag = true; }
+
+static SensorPCF85063 rtc;
+static SensorQMI8658  imu;
+static XPowersPMU     pmu;
+static Preferences    prefs;
+
+static bool rtcOk = false, imuOk = false, pmuOk = false;
+
+// ---------------------------------------------------------------- LVGL glue
+static void flushCb(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
+  gfx->draw16bitRGBBitmap(a->x1, a->y1, (uint16_t*)px, lv_area_get_width(a), lv_area_get_height(a));
+  lv_display_flush_ready(d);
+}
+
+// CO5300 wants even-aligned update windows.
+static void roundCb(lv_event_t* e) {
+  lv_area_t* a = (lv_area_t*)lv_event_get_param(e);
+  a->x1 &= ~1; a->y1 &= ~1; a->x2 |= 1; a->y2 |= 1;
+}
+
+static void touchRead(lv_indev_t*, lv_indev_data_t* data) {
+  static int32_t lx = 0, ly = 0;
+  static bool down = false;
+  static uint32_t lastTouchMs = 0;
+  // The FT3168 sleeps in monitor mode and NACKs I2C until it raises INT, so only
+  // talk to it after an interrupt (or while a finger is known to be down).
+  if (touch->IIC_Interrupt_Flag || down) {
+    touch->IIC_Interrupt_Flag = false;
+    int n = (int)touch->IIC_Read_Device_Value(Arduino_IIC_Touch::Value_Information::TOUCH_FINGER_NUMBER);
+    if (n > 0) {
+      lx = (int32_t)touch->IIC_Read_Device_Value(Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
+      ly = (int32_t)touch->IIC_Read_Device_Value(Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_Y);
+      down = true; lastTouchMs = millis();
+    } else if (millis() - lastTouchMs > 60) {
+      down = false;
+    }
+  }
+  data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  data->point.x = lx;
+  data->point.y = ly;
+}
+
+// ---------------------------------------------------------------- pedometer
+static uint32_t steps = 0, stepsSaved = 0, lastStepMs = 0, stepDay = 0;
+static float avgMag = 1.0f, lpMag = 1.0f;
+static bool armed = true;
+static uint32_t lastImuMs = 0, lastPmuMs = 0, lastStepSave = 0;
+static int battPct = -1; static bool charging = false;
+
+static void pollSteps() {
+  if (!imuOk || !imu.getDataReady()) return;
+  float x, y, z;
+  if (!imu.getAccelerometer(x, y, z)) return;
+  float mag = sqrtf(x * x + y * y + z * z);
+  avgMag += (mag - avgMag) * 0.01f;            // slow baseline (~gravity, whatever the unit)
+  lpMag  += (mag - lpMag) * 0.35f;             // light smoothing
+  float n = (lpMag - avgMag) / (avgMag > 0.01f ? avgMag : 1.0f);
+  uint32_t now = millis();
+  if (armed && n > 0.12f && now - lastStepMs > 280) { steps++; lastStepMs = now; armed = false; }
+  else if (n < 0.03f) armed = true;
+}
+
+// ---------------------------------------------------------------- time
+static uint32_t toEpoch(int y, int mo, int d, int h, int mi, int s) {
+  struct tm t = {};
+  t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = d; t.tm_hour = h; t.tm_min = mi; t.tm_sec = s;
+  return (uint32_t)mktime(&t);
+}
+
+WTime hw_now() {
+  WTime w = {2026, 1, 1, 0, 0, 0, 0};
+  if (rtcOk) {
+    RTC_DateTime t = rtc.getDateTime();
+    w.y = t.getYear(); w.mo = t.getMonth(); w.d = t.getDay();
+    w.h = t.getHour(); w.mi = t.getMinute(); w.s = t.getSecond();
+  }
+  time_t e = (time_t)toEpoch(w.y, w.mo, w.d, w.h, w.mi, w.s);
+  struct tm tmv; gmtime_r(&e, &tmv);
+  w.wday = tmv.tm_wday;
+  return w;
+}
+uint32_t hw_epoch() { WTime w = hw_now(); return toEpoch(w.y, w.mo, w.d, w.h, w.mi, w.s); }
+void hw_set_time(int y, int mo, int d, int h, int mi, int s) {
+  if (rtcOk) rtc.setDateTime(y, mo, d, h, mi, s);
+}
+
+static void seedRtcFromBuildTime() {
+  static const char* months = "JanFebMarAprMayJunJulAugSepOctNovDec";
+  char mon[4] = {0}; int d, y, h, mi, s;
+  sscanf(__DATE__, "%3s %d %d", mon, &d, &y);
+  sscanf(__TIME__, "%d:%d:%d", &h, &mi, &s);
+  int mo = (strstr(months, mon) - months) / 3 + 1;
+  hw_set_time(y, mo, d, h, mi, s);
+}
+
+// ---------------------------------------------------------------- public API
+void hw_init() {
+  Serial.begin(115200);
+  Wire.begin(IIC_SDA, IIC_SCL);
+  Wire.setClock(400000);
+
+  pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, IIC_SDA, IIC_SCL);
+  if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); }
+
+  gfx->begin();
+  gfx->fillScreen(RGB565_BLACK);
+  gfx->setBrightness(180);
+
+  // reset the touch controller, then scan the bus so problems are visible on serial
+  pinMode(TP_RESET, OUTPUT);
+  digitalWrite(TP_RESET, LOW);  delay(20);
+  digitalWrite(TP_RESET, HIGH); delay(150);
+  for (uint8_t a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) Serial.printf("i2c device at 0x%02X\n", a);
+  }
+  int tries = 0;
+  while (!touch->begin() && tries++ < 5) delay(100);
+  Serial.printf("touch begin tries=%d\n", tries);
+  touch->IIC_Write_Device_State(Arduino_IIC_Touch::Device::TOUCH_POWER_MODE,
+                                Arduino_IIC_Touch::Device_Mode::TOUCH_POWER_MONITOR);
+
+  rtcOk = rtc.begin(Wire, IIC_SDA, IIC_SCL);
+  if (rtcOk && rtc.getDateTime().getYear() < 2025) seedRtcFromBuildTime();
+
+  imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, IIC_SDA, IIC_SCL);
+  if (imuOk) {
+    imu.configAccelerometer(SensorQMI8658::ACC_RANGE_4G, SensorQMI8658::ACC_ODR_125Hz,
+                            SensorQMI8658::LPF_MODE_0);
+    imu.enableAccelerometer();
+  }
+
+  prefs.begin("watch", false);
+  stepDay = prefs.getUInt("stepday", 0);
+  steps = stepsSaved = prefs.getUInt("steps", 0);
+
+  lv_init();
+  lv_tick_set_cb([]() -> uint32_t { return millis(); });
+  const uint32_t bufPx = LCD_WIDTH * 40;
+  void* b1 = heap_caps_malloc(bufPx * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  void* b2 = heap_caps_malloc(bufPx * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  lv_display_t* disp = lv_display_create(LCD_WIDTH, LCD_HEIGHT);
+  lv_display_set_flush_cb(disp, flushCb);
+  lv_display_set_buffers(disp, b1, b2, bufPx * 2, LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_add_event_cb(disp, roundCb, LV_EVENT_INVALIDATE_AREA, NULL);
+
+  lv_indev_t* in = lv_indev_create();
+  lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_read_cb(in, touchRead);
+}
+
+void hw_loop() {
+  uint32_t now = millis();
+  if (now - lastImuMs >= 4) { lastImuMs = now; pollSteps(); }
+
+  if (now - lastPmuMs >= 5000 || lastPmuMs == 0) {
+    lastPmuMs = now ? now : 1;
+    if (pmuOk) { battPct = pmu.isBatteryConnect() ? pmu.getBatteryPercent() : -1; charging = pmu.isCharging(); }
+  }
+
+  // new day -> reset steps
+  WTime t = hw_now();
+  uint32_t day = (uint32_t)t.y * 10000 + t.mo * 100 + t.d;
+  if (stepDay != day) { stepDay = day; steps = 0; prefs.putUInt("stepday", day); prefs.putUInt("steps", 0); stepsSaved = 0; }
+  if (steps != stepsSaved && now - lastStepSave > 60000) {
+    lastStepSave = now; stepsSaved = steps; prefs.putUInt("steps", steps);
+  }
+
+  // Host can set the clock over USB serial:  "T 2026-12-11 14:05:09\n"
+  while (Serial.available()) {
+    String l = Serial.readStringUntil('\n');
+    int y, mo, d, h, mi, s;
+    if (sscanf(l.c_str(), "T %d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) == 6) {
+      hw_set_time(y, mo, d, h, mi, s);
+      Serial.println("clock set");
+    }
+  }
+}
+
+int  hw_battery_pct() { return battPct; }
+bool hw_charging()    { return charging; }
+void hw_brightness(uint8_t v) { gfx->setBrightness(v); }
+uint32_t hw_steps()   { return steps; }
+
+bool hw_store_read(const char* key, void* buf, size_t len) {
+  return prefs.getBytesLength(key) == len && prefs.getBytes(key, buf, len) == len;
+}
+void hw_store_write(const char* key, const void* buf, size_t len) { prefs.putBytes(key, buf, len); }
