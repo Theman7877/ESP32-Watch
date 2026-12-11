@@ -85,7 +85,7 @@ static void show_day(int y, int m, int d) {
   if (diff == 0) len += snprintf(body + len, sizeof body - len, "\nSteps so far: %u", (unsigned)hw_steps());
   if (pet.stage != STAGE_NONE) {
     if (sameDate(pet.giftEpoch, y, m, d)) len += snprintf(body + len, sizeof body - len, "\nYour present arrived today");
-    if (sameDate(pet.bornEpoch, y, m, d) && pet.stage != STAGE_PRESENT) len += snprintf(body + len, sizeof body - len, "\n%s hatched!", pet.name);
+    if (sameDate(pet.bornEpoch, y, m, d) && pet.stage != STAGE_PRESENT) len += snprintf(body + len, sizeof body - len, "\n%s came out of the present!", pet.name);
     if (pet.stage == STAGE_PET && pet.bornEpoch) {
       int bd = (int)((long)dayNumber(y, m, d) - (long)(pet.bornEpoch / 86400u));
       int life = pet_life_days();

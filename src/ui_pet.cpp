@@ -82,9 +82,9 @@ static void pet_refresh() {
       }
     }
     if (hatchHint) {
-      if (pet.sleeping) lv_label_set_text(hatchHint, "Sleeping...\nhatching is paused");
+      if (pet.sleeping) lv_label_set_text(hatchHint, "Sleeping...\nopening is paused");
       else if (low[0]) { char b[80]; snprintf(b, sizeof b, "Paused: %s needs care", low); lv_label_set_text(hatchHint, b); }
-      else lv_label_set_text(hatchHint, "Hatching!\nkeep it up");
+      else { int hp = pet_hatch_pct(); lv_label_set_text(hatchHint, hp >= 80 ? "Almost open!\nkeep it up" : (hp >= 40 ? "Opening soon!\nkeep it up" : "Keep it up!\nsomething is inside")); }
       lv_obj_set_style_text_color(hatchHint, lv_color_hex(low[0] ? 0xFF8A80 : (pet.sleeping ? 0x9EC5FF : 0x7BE38F)), 0);
     }
   }
@@ -322,7 +322,7 @@ static void hatch_done(void*) {
   art_set_mood(pres.pet, MOOD_HAPPY);
   art_idle_bob(pres.pet, 8, -(int)(96 * PRES_SCALE));
   char hb[48];
-  if (kid_name()[0]) snprintf(hb, sizeof hb, "It hatched, %s!", kid_name()); else snprintf(hb, sizeof hb, "It hatched!");
+  if (kid_name()[0]) snprintf(hb, sizeof hb, "Surprise, %s!", kid_name()); else snprintf(hb, sizeof hb, "Surprise!");
   lv_obj_t* t = ui_label(fx, hb, &lv_font_montserrat_28, 0xFFE27A);
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 96);
   lv_timer_t* tm = lv_timer_create(hatch_rebuild_cb, 2600, NULL);
@@ -591,10 +591,10 @@ static void maybe_show_intro() {
     char ti[48], bo[160];
     if (kid_name()[0]) {
       snprintf(ti, sizeof ti, "Congrats, %s!", kid_name());
-      snprintf(bo, sizeof bo, "You named your pet %s! Keep every bar at 90%% or more for about 3 hours and it will hatch.", pet.name);
+      snprintf(bo, sizeof bo, "You named your pet %s! Keep every bar at 90%% or more for about 3 hours and the present will open.", pet.name);
     } else {
       snprintf(ti, sizeof ti, "A present for you!");
-      snprintf(bo, sizeof bo, "Take care of it. Keep Food, Fun, Energy and Clean at 90%% or more for about 3 hours and it will hatch.");
+      snprintf(bo, sizeof bo, "Take care of it. Keep Food, Fun, Energy and Clean at 90%% or more for about 3 hours and the present will open.");
     }
     make_card(ti, bo, "Got it", on_intro_ok, 0x2E9E5B);
     lv_obj_set_size(card, 340, 250);
