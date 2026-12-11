@@ -140,7 +140,13 @@ void hw_init() {
   Wire.setClock(400000);
 
   pmuOk = pmu.begin(Wire, AXP2101_SLAVE_ADDRESS, IIC_SDA, IIC_SCL);
-  if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); }
+  if (pmuOk) {
+    pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure();
+    pmu.disableIRQ(XPOWERS_AXP2101_ALL_IRQ);
+    pmu.clearIrqStatus();
+    pmu.enableIRQ(XPOWERS_AXP2101_PKEY_SHORT_IRQ);          // PWR button short press (long press = hardware power off)
+  }
+  pinMode(0, INPUT_PULLUP);                                  // BOOT button
 
   gfx->begin();
   gfx->setBrightness(180);
@@ -185,8 +191,30 @@ void hw_init() {
   lv_indev_set_read_cb(in, touchRead);
 }
 
+static uint8_t btnBits = 0;
+uint8_t hw_buttons() { uint8_t b = btnBits; btnBits = 0; return b; }
+static void pollButtons(uint32_t now) {
+  static uint32_t lastMs = 0, bootDownAt = 0;
+  static bool bootWas = false;
+  if (now - lastMs < 30) return;
+  lastMs = now;
+  bool down = digitalRead(0) == LOW;
+  if (down && !bootWas) bootDownAt = now ? now : 1;
+  if (!down && bootWas && bootDownAt && now - bootDownAt > 40) btnBits |= HW_BTN_BOOT;   // counted on release, debounced
+  if (!down) bootDownAt = 0;
+  bootWas = down;
+  static uint32_t lastPmuIrq = 0;
+  if (pmuOk && now - lastPmuIrq >= 60) {
+    lastPmuIrq = now;
+    pmu.getIrqStatus();
+    if (pmu.isPekeyShortPressIrq()) btnBits |= HW_BTN_PWR;
+    pmu.clearIrqStatus();
+  }
+}
+
 void hw_loop() {
   uint32_t now = millis();
+  pollButtons(now);
   if (now - lastImuMs >= 4) { lastImuMs = now; pollSteps(); }
 
   if (now - lastPmuMs >= 5000 || lastPmuMs == 0) {

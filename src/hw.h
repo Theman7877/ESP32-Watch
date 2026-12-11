@@ -15,6 +15,9 @@ int      hw_battery_pct();          // 0..100, -1 if unknown
 bool     hw_charging();
 void     hw_brightness(uint8_t v);  // 0..255
 uint32_t hw_steps();                // steps today
+#define HW_BTN_PWR  1
+#define HW_BTN_BOOT 2
+uint8_t  hw_buttons();              // side-button presses since the last call (bit mask); PWR long press still powers off
 
 bool     hw_store_read(const char* key, void* buf, size_t len);
 void     hw_store_write(const char* key, const void* buf, size_t len);

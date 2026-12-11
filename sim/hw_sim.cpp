@@ -32,6 +32,8 @@ int hw_battery_pct() { return batt; }
 bool hw_charging() { return chg; }
 void hw_brightness(uint8_t) {}
 uint32_t hw_steps() { return stp; }
+uint8_t sim_btn = 0;
+uint8_t hw_buttons() { uint8_t b = sim_btn; sim_btn = 0; return b; }
 bool hw_store_read(const char* k, void* b, size_t n) {
   auto it = kv.find(k); if (it == kv.end() || it->second.size() != n) return false;
   memcpy(b, it->second.data(), n); return true;

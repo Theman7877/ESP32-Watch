@@ -898,12 +898,26 @@ void ui_set_face_style(uint8_t s) {
 }
 
 // ======================================================================= glue
+static bool screenOff = false;
+static uint32_t offAt = 0;
 static void screen_timer(lv_timer_t*) {
   update_watch();
+  static int level = -1;
+  uint8_t btn = hw_buttons();
+  if (btn & HW_BTN_PWR) {                                  // PWR short press: screen off / on
+    screenOff = !screenOff; offAt = lv_tick_get();
+    if (!screenOff) lv_display_trigger_activity(NULL);
+  }
+  if (btn & HW_BTN_BOOT) {                                 // BOOT press: wake, or jump to the pet
+    bool wasOff = screenOff;
+    screenOff = false;
+    lv_display_trigger_activity(NULL);
+    if (!wasOff && !menu && !eventBusy) goto_pet_tile();
+  }
+  if (screenOff && lv_display_get_inactive_time(NULL) < lv_tick_elaps(offAt)) screenOff = false;   // a touch or an alert wakes it
   // dim, then go to a very dim always-on face
   uint32_t idle = lv_display_get_inactive_time(NULL) / 1000;
-  static int level = -1;
-  int want = idle < 15 ? userBright : (idle < 45 ? (userBright / 4 > 12 ? userBright / 4 : 12) : 6);
+  int want = screenOff ? 0 : (idle < 15 ? userBright : (idle < 45 ? (userBright / 4 > 12 ? userBright / 4 : 12) : 6));
   if (want != level) { level = want; hw_brightness((uint8_t)want); }
 }
 
