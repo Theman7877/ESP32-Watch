@@ -101,6 +101,11 @@ int main(int argc, char** argv) {
     run(1500); shot(N(out, "zzz1").c_str()); run(1500); shot(N(out, "zzz2").c_str());
     tap(55, 466); run(300); shot(N(out, "wake").c_str());   // Feed wakes it up (override)
     printf("sleeping after feed = %d\n", pet.sleeping);
+  } else if (sc == "indicator") {
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
+    ff(600, true); run(1100); shot(N(out, "ok").c_str());
+    pet.full = 80; pet.clean = 70; run(1100); shot(N(out, "low").c_str());
+    pet_hatch(hw_epoch()); pet.full = 20; ui_start(); run(600); go(3); run(1100); shot(N(out, "alive_low").c_str());
   } else if (sc == "hatch") {
     sim_set_time(9, 0, 0);
     pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);

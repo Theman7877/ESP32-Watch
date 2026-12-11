@@ -97,7 +97,7 @@ void pet_tick(uint32_t now) {
   if (pet.sleeping) {
     pet.energy = clamp100(pet.energy + 25 * h);
     if (pet.energy >= 100 && !g_night) pet.sleeping = false;   // overnight: sleep in until morning
-  } else {
+  } else if (pet.stage == STAGE_PET) {                          // a present never gets tired
     pet.energy = clamp100(pet.energy - 3 * h);
     if (pet.energy <= 5) pet.sleeping = true;                   // too tired: collapses into a nap
   }
@@ -132,9 +132,9 @@ bool pet_feed() {
 }
 bool pet_play() {
   pet.sleeping = false;
-  if (pet.energy < 15) return false;
+  if (pet.stage == STAGE_PET && pet.energy < 15) return false;
   pet.happy = clamp100(pet.happy + 20);
-  pet.energy = clamp100(pet.energy - 10);
+  if (pet.stage == STAGE_PET) pet.energy = clamp100(pet.energy - 10);   // playing with a present is free
   pet.full = clamp100(pet.full - 5);
   return true;
 }

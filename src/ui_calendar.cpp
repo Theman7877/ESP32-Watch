@@ -90,8 +90,8 @@ static void show_day(int y, int m, int d) {
 
   card = lv_obj_create(tileRef);
   ui_plain(card);
-  lv_obj_set_size(card, 380, 330);
-  lv_obj_align(card, LV_ALIGN_CENTER, 0, 10);
+  lv_obj_set_size(card, 340, 330);
+  lv_obj_align(card, LV_ALIGN_CENTER, 0, 6);
   lv_obj_set_style_bg_color(card, lv_color_hex(0x14161D), 0);
   lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(card, 24, 0);
@@ -101,7 +101,7 @@ static void show_day(int y, int m, int d) {
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 16);
   lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_18, 0xB4BAC8);
   lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(b, 340);
+  lv_obj_set_width(b, 300);
   lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_line_space(b, 8, 0);
   lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 62);
@@ -175,23 +175,23 @@ void ui_build_calendar(lv_obj_t* tile) {
   WTime now = hw_now();
   viewY = now.y; viewM = now.mo;
 
-  lv_obj_t* prev = ui_button(tile, LV_SYMBOL_LEFT, 64, 48, 0x23262F, on_nav, (void*)(intptr_t)-1);
-  lv_obj_align(prev, LV_ALIGN_TOP_LEFT, 20, 14);
-  lv_obj_t* next = ui_button(tile, LV_SYMBOL_RIGHT, 64, 48, 0x23262F, on_nav, (void*)(intptr_t)1);
-  lv_obj_align(next, LV_ALIGN_TOP_RIGHT, -20, 14);
-  monthLbl = ui_label(tile, "", &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_align(monthLbl, LV_ALIGN_TOP_MID, 0, 22);
+  lv_obj_t* prev = ui_button(tile, LV_SYMBOL_LEFT, 52, 44, 0x23262F, on_nav, (void*)(intptr_t)-1);
+  lv_obj_align(prev, LV_ALIGN_TOP_LEFT, 46, 26);
+  lv_obj_t* next = ui_button(tile, LV_SYMBOL_RIGHT, 52, 44, 0x23262F, on_nav, (void*)(intptr_t)1);
+  lv_obj_align(next, LV_ALIGN_TOP_RIGHT, -46, 26);
+  monthLbl = ui_label(tile, "", &lv_font_montserrat_24, 0xFFFFFF);
+  lv_obj_align(monthLbl, LV_ALIGN_TOP_MID, 0, 36);
 
   grid = lv_obj_create(tile);
   ui_plain(grid);
   lv_obj_set_size(grid, 364, 34 + 6 * 46);
-  lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 76);
+  lv_obj_align(grid, LV_ALIGN_TOP_MID, 0, 84);
   lv_obj_add_flag(grid, LV_OBJ_FLAG_EVENT_BUBBLE);
   lv_obj_add_flag(grid, LV_OBJ_FLAG_GESTURE_BUBBLE);
 
   hint = ui_label(tile, "Tap a date for details", &lv_font_montserrat_14, 0x6F7686);
-  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, -70, -26);
-  lv_obj_t* t = ui_button(tile, "Today", 110, 40, 0x2E5CB8, on_today);
-  lv_obj_align(t, LV_ALIGN_BOTTOM_MID, 100, -14);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, -66, -34);
+  lv_obj_t* t = ui_button(tile, "Today", 100, 40, 0x2E5CB8, on_today);
+  lv_obj_align(t, LV_ALIGN_BOTTOM_MID, 76, -22);
   rebuild_grid();
 }

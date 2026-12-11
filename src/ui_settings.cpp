@@ -23,9 +23,9 @@ static lv_obj_t* open_page(const char* title) {
   lv_obj_set_style_bg_color(page, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
   lv_obj_t* b = ui_button(page, LV_SYMBOL_LEFT "  Back", 130, 46, 0x23262F, on_back);
-  lv_obj_align(b, LV_ALIGN_TOP_LEFT, 16, 14);
+  lv_obj_align(b, LV_ALIGN_TOP_LEFT, 40, 24);
   lv_obj_t* t = ui_label(page, title, &lv_font_montserrat_28, 0xFFFFFF);
-  lv_obj_align(t, LV_ALIGN_TOP_MID, 40, 22);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 50, 32);
   return page;
 }
 
@@ -175,13 +175,13 @@ static void page_pets() {
   lv_obj_t* p = open_page("Pets");
   // --- sleep hours
   lv_obj_t* l1 = ui_label(p, "Sleep hours", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 28, 90);
+  lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 40, 96);
   lv_obj_t* m = ui_button(p, "-", 70, 60, 0x23262F, on_sleep_adj, (void*)(intptr_t)-1);
-  lv_obj_align(m, LV_ALIGN_TOP_LEFT, 28, 124);
+  lv_obj_align(m, LV_ALIGN_TOP_LEFT, 40, 128);
   sleepVal = ui_label(p, "", &lv_font_montserrat_36, 0xFFD43B);
   lv_obj_align(sleepVal, LV_ALIGN_TOP_MID, 0, 134);
   lv_obj_t* pl = ui_button(p, "+", 70, 60, 0x23262F, on_sleep_adj, (void*)(intptr_t)1);
-  lv_obj_align(pl, LV_ALIGN_TOP_RIGHT, -28, 124);
+  lv_obj_align(pl, LV_ALIGN_TOP_RIGHT, -40, 128);
   sleepNote = ui_label(p, "", &lv_font_montserrat_14, 0x9AA3B5);
   lv_obj_align(sleepNote, LV_ALIGN_TOP_MID, 0, 192);
   lv_obj_t* mx = ui_label(p, "Up to 12 hours", &lv_font_montserrat_14, 0x6F7686);
@@ -189,22 +189,22 @@ static void page_pets() {
   refresh_sleep();
   // --- time to grow
   lv_obj_t* l2 = ui_label(p, "Time to grow", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 28, 256);
+  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 258);
   static const char* names[3] = {"3 days", "5 days", "Never"};
   for (int i = 0; i < 3; i++) {
-    growBtn[i] = ui_button(p, names[i], 112, 56, 0x23262F, on_grow, (void*)(intptr_t)i);
-    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 28 + i * 122, 292);
+    growBtn[i] = ui_button(p, names[i], 102, 56, 0x23262F, on_grow, (void*)(intptr_t)i);
+    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 292);
   }
   refresh_grow();
   lv_obj_t* gn = ui_label(p, "After this long your pet grows up and moves on.", &lv_font_montserrat_14, 0x6F7686);
   lv_obj_align(gn, LV_ALIGN_TOP_MID, 0, 358);
   // --- new pet
-  lv_obj_t* nb = ui_button(p, "", 354, 54, 0x8E2A2A, on_new_pet);
+  lv_obj_t* nb = ui_button(p, "", 320, 54, 0x8E2A2A, on_new_pet);
   newPetLbl = lv_obj_get_child(nb, 0);
   lv_label_set_text(newPetLbl, "Get a new present");
-  lv_obj_align(nb, LV_ALIGN_BOTTOM_MID, 0, -24);
+  lv_obj_align(nb, LV_ALIGN_BOTTOM_MID, 0, -30);
   lv_obj_t* nt = ui_label(p, "Your current pet will go home.", &lv_font_montserrat_14, 0x6F7686);
-  lv_obj_align(nt, LV_ALIGN_BOTTOM_MID, 0, -84);
+  lv_obj_align(nt, LV_ALIGN_BOTTOM_MID, 0, -92);
 }
 
 // ---------------------------------------------------------------- the list

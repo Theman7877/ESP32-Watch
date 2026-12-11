@@ -71,9 +71,9 @@ static void update_watch() {
 static void build_watch(lv_obj_t* tile) {
   watchTile = tile;
   batLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
-  lv_obj_align(batLbl, LV_ALIGN_TOP_LEFT, 20, 14);
+  lv_obj_align(batLbl, LV_ALIGN_TOP_LEFT, 50, 20);
   stepLbl = ui_label(tile, "", &lv_font_montserrat_20, 0xBBBBBB);
-  lv_obj_align(stepLbl, LV_ALIGN_TOP_RIGHT, -20, 14);
+  lv_obj_align(stepLbl, LV_ALIGN_TOP_RIGHT, -50, 20);
 
   face = lv_obj_create(tile);
   ui_plain(face);
@@ -141,7 +141,7 @@ static const float PET_SCALE  = 1.4f;
 static const float PRES_SCALE = 1.0f;
 static const int   PRES_RISE  = 100;
 
-static lv_obj_t *petTile, *bars[4], *titleLbl, *subLbl, *hatchBar, *hatchPct, *hatchHint, *fx, *menu, *card;
+static lv_obj_t *petTile, *bars[4], *barLbl[4], *titleLbl, *subLbl, *hatchBar, *hatchPct, *hatchHint, *fx, *menu, *card;
 static PetArt* petArt;                  // living pet (STAGE_PET)
 static PresentArt pres;                 // present (STAGE_PRESENT)
 static bool havePres = false;
@@ -190,6 +190,29 @@ static void pet_refresh() {
   lv_bar_set_value(bars[1], (int)pet.happy,  LV_ANIM_ON);
   lv_bar_set_value(bars[2], (int)pet.energy, LV_ANIM_ON);
   lv_bar_set_value(bars[3], (int)pet.clean,  LV_ANIM_ON);
+  // flag bars that need care: below 90% while hatching, below 30% afterwards
+  {
+    static const char* nm[4] = {"Food", "Fun", "Energy", "Clean"};
+    float v[4] = {pet.full, pet.happy, pet.energy, pet.clean};
+    float limit = pet.stage == STAGE_PRESENT ? HATCH_MIN : 30.0f;
+    char low[48] = "";
+    for (int i = 0; i < 4; i++) {
+      bool bad = v[i] < limit;
+      char t[16]; snprintf(t, sizeof t, bad ? "%s !" : "%s", nm[i]);
+      lv_label_set_text(barLbl[i], t);
+      lv_obj_set_style_text_color(barLbl[i], lv_color_hex(bad ? 0xFF8A80 : 0x9AA3B5), 0);
+      if (bad && pet.stage == STAGE_PRESENT) {
+        if (low[0]) strncat(low, ", ", sizeof low - strlen(low) - 1);
+        strncat(low, nm[i], sizeof low - strlen(low) - 1);
+      }
+    }
+    if (hatchHint) {
+      if (pet.sleeping) lv_label_set_text(hatchHint, "Sleeping...\nhatching is paused");
+      else if (low[0]) { char b[80]; snprintf(b, sizeof b, "Paused: %s needs care", low); lv_label_set_text(hatchHint, b); }
+      else lv_label_set_text(hatchHint, "Hatching!\nkeep it up");
+      lv_obj_set_style_text_color(hatchHint, lv_color_hex(low[0] ? 0xFF8A80 : (pet.sleeping ? 0x9EC5FF : 0x7BE38F)), 0);
+    }
+  }
   if (pet.stage == STAGE_PRESENT) {
     lv_bar_set_value(hatchBar, pet_hatch_pct(), LV_ANIM_ON);
     lv_label_set_text_fmt(hatchPct, "%d%%", pet_hatch_pct());
@@ -325,7 +348,7 @@ static void open_trick_menu() {
   close_menu();
   menu = lv_obj_create(petTile);
   lv_obj_remove_style_all(menu);
-  lv_obj_set_size(menu, 410, 424);
+  lv_obj_set_size(menu, 410, 418);
   lv_obj_set_style_bg_color(menu, lv_color_hex(0x000000), 0);
   lv_obj_set_style_bg_opa(menu, LV_OPA_90, 0);
   lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
@@ -413,8 +436,8 @@ static void make_card(const char* title, const char* body, const char* btn, lv_e
   if (card) { lv_obj_delete(card); card = NULL; }
   card = lv_obj_create(petTile);
   ui_plain(card);
-  lv_obj_set_size(card, 380, 250);
-  lv_obj_align(card, LV_ALIGN_BOTTOM_MID, 0, -12);
+  lv_obj_set_size(card, 340, 262);
+  lv_obj_align(card, LV_ALIGN_BOTTOM_MID, 0, -28);
   lv_obj_set_style_bg_color(card, lv_color_hex(0x14161D), 0);
   lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(card, 24, 0);
@@ -424,10 +447,10 @@ static void make_card(const char* title, const char* body, const char* btn, lv_e
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 16);
   lv_obj_t* b = ui_label(card, body, &lv_font_montserrat_18, 0xB4BAC8);
   lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
-  lv_obj_set_width(b, 330);
+  lv_obj_set_width(b, 300);
   lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 62);
-  lv_obj_t* k = ui_button(card, btn, 280, 54, col, cb);
+  lv_obj_t* k = ui_button(card, btn, 250, 54, col, cb);
   lv_obj_align(k, LV_ALIGN_BOTTOM_MID, 0, -14);
 }
 
@@ -507,19 +530,31 @@ static void build_pet(lv_obj_t* tile) {
   static const char* names[4] = {"Food", "Fun", "Energy", "Clean"};
   static const uint32_t cols[4] = {0xFF9F43, 0xFF6B8B, 0xFFD43B, 0x4CC9F0};
   for (int i = 0; i < 4; i++) {
-    int x = 22 + (i % 2) * 198, y = 12 + (i / 2) * 42;
+    int x = 54 + (i % 2) * 154, y = 20 + (i / 2) * 40;
     lv_obj_t* l = ui_label(tile, names[i], &lv_font_montserrat_14, 0x9AA3B5);
     lv_obj_set_pos(l, x, y);
+    barLbl[i] = l;
     bars[i] = lv_bar_create(tile);
-    lv_obj_set_size(bars[i], 168, 10);
+    lv_obj_set_size(bars[i], 144, 10);
     lv_obj_set_pos(bars[i], x, y + 19);
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(0x20232B), LV_PART_MAIN);
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(cols[i]), LV_PART_INDICATOR);
     lv_bar_set_range(bars[i], 0, 100);
   }
-  // 90% line marker (hatching needs every bar above it)
+  if (pet.stage == STAGE_PRESENT) {                 // hatching needs every bar at or above the 90% tick
+    for (int i = 0; i < 4; i++) {
+      lv_obj_t* tk = lv_obj_create(tile);
+      ui_plain(tk);
+      lv_obj_set_size(tk, 3, 18);
+      lv_obj_set_style_bg_color(tk, lv_color_hex(0xFFFFFF), 0);
+      lv_obj_set_style_bg_opa(tk, LV_OPA_COVER, 0);
+      lv_obj_set_style_radius(tk, 1, 0);
+      lv_obj_remove_flag(tk, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_pos(tk, 54 + (i % 2) * 154 + (int)(144 * 0.9f) - 1, 20 + (i / 2) * 40 + 15);
+    }
+  }
   titleLbl = ui_label(tile, "", &lv_font_montserrat_24, 0xFFFFFF);
-  lv_obj_align(titleLbl, LV_ALIGN_TOP_MID, 0, 94);
+  lv_obj_align(titleLbl, LV_ALIGN_TOP_MID, 0, 98);
   subLbl = ui_label(tile, "", &lv_font_montserrat_14, 0x9AA3B5);
   lv_obj_align(subLbl, LV_ALIGN_TOP_MID, 0, 410);
   hatchBar = hatchPct = hatchHint = NULL;
@@ -573,11 +608,11 @@ static void build_pet(lv_obj_t* tile) {
   static const uint32_t bcol[4] = {0xE07B1F, 0xD6457A, 0x5B5BD6, 0x1E88C7};
   lv_obj_t* row = lv_obj_create(tile);
   ui_plain(row);
-  lv_obj_set_size(row, 410, 64);
-  lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -10);
+  lv_obj_set_size(row, 330, 60);                  // inset: the glass corners are rounded
+  lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -16);
   lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-  for (int i = 0; i < 4; i++) ui_button(row, acts[i], 88, 60, bcol[i], cbs[i]);
+  for (int i = 0; i < 4; i++) ui_button(row, acts[i], 76, 56, bcol[i], cbs[i]);
 
   shownMood = (Mood)99; shownSleep = -1;
   pet_refresh();
@@ -603,7 +638,7 @@ static void maybe_show_intro() {
     make_card("A present for you!",
               "Take care of it. Keep Food, Fun, Energy and Clean at 90% or more for about 3 hours and it will hatch.",
               "Got it", on_intro_ok, 0x2E9E5B);
-    lv_obj_set_size(card, 380, 230);
+    lv_obj_set_size(card, 340, 250);
   }
 }
 
@@ -691,12 +726,12 @@ static void build_tools(lv_obj_t* tile) {
   lv_obj_align(t2, LV_ALIGN_TOP_MID, 0, 262);
   tmLbl = ui_label(tile, "", &lv_font_montserrat_48, 0xFFFFFF);
   lv_obj_align(tmLbl, LV_ALIGN_TOP_MID, 0, 298);
-  lv_obj_t* m = ui_button(tile, "-1m", 100, 56, 0x555B6B, tm_adjust, (void*)(intptr_t)-1);
-  lv_obj_align(m, LV_ALIGN_TOP_MID, -130, 380);
-  lv_obj_t* p = ui_button(tile, "+1m", 100, 56, 0x555B6B, tm_adjust, (void*)(intptr_t)1);
-  lv_obj_align(p, LV_ALIGN_TOP_MID, 130, 380);
-  lv_obj_t* s = ui_button(tile, "Start", 130, 56, 0x2E9E5B, tm_toggle);
-  lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 380);
+  lv_obj_t* m = ui_button(tile, "-1m", 92, 56, 0x555B6B, tm_adjust, (void*)(intptr_t)-1);
+  lv_obj_align(m, LV_ALIGN_TOP_MID, -118, 376);
+  lv_obj_t* p = ui_button(tile, "+1m", 92, 56, 0x555B6B, tm_adjust, (void*)(intptr_t)1);
+  lv_obj_align(p, LV_ALIGN_TOP_MID, 118, 376);
+  lv_obj_t* s = ui_button(tile, "Start", 124, 56, 0x2E9E5B, tm_toggle);
+  lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 376);
   tmStartLbl = lv_obj_get_child(s, 0);
   sw_refresh(); tm_refresh();
   track(lv_timer_create(clock_timer, 100, NULL));
