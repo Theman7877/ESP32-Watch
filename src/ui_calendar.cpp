@@ -145,12 +145,19 @@ static void show_day(int y, int m, int d) {
   lv_obj_set_style_text_align(b, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_line_space(b, 6, 0);
 
-  if (events_count() < EVENTS_MAX) {
-    lv_obj_t* a = ui_button(card, "+  Add event", 310, 48, 0x2E5CB8, on_event_add);
-    (void)a;
+  lv_obj_t* br = lv_obj_create(card);                         // small Add next to a big Close
+  ui_plain(br);
+  lv_obj_remove_flag(br, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_flag(br, LV_OBJ_FLAG_GESTURE_BUBBLE);
+  lv_obj_set_size(br, 316, 54);
+  lv_obj_set_flex_flow(br, LV_FLEX_FLOW_ROW);
+  lv_obj_set_flex_align(br, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  bool canAdd = events_count() < EVENTS_MAX;
+  if (canAdd) {
+    lv_obj_t* a = ui_button(br, "+ Add", 108, 44, 0x2E5CB8, on_event_add);
+    lv_obj_set_style_text_font(lv_obj_get_child(a, 0), &lv_font_montserrat_16, 0);
   }
-  lv_obj_t* k = ui_button(card, "Close", 220, 46, 0x555B6B, on_close);
-  (void)k;
+  ui_button(br, "Close", canAdd ? 196 : 316, 54, 0x555B6B, on_close);
 }
 
 // ---------------------------------------------------------------- grid
