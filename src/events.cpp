@@ -40,11 +40,28 @@ static void seed_school() {
   }
 }
 
+// Family birthdays added later: applied once to watches that already have a saved list (key "evseed" = revision done)
+static void add_birthdays() {
+  struct B { const char* n; uint8_t mo, d; };
+  static const B b[] = {{"Dad", 9, 19}, {"Austin", 9, 22}, {"Gramma", 4, 30}, {"Grampa", 2, 9}};
+  for (const B& x : b) {
+    if (cfg.n >= EVENTS_MAX) break;
+    Event& e = cfg.ev[cfg.n++];
+    memset(&e, 0, sizeof e);
+    strncpy(e.name, x.n, sizeof e.name - 1); e.type = EV_BIRTHDAY; e.mo = x.mo; e.d = x.d; e.yearly = 1;
+  }
+}
+
 static void load() {
   if (loaded) return;
   loaded = true;
   EventsCfg c;
-  if (hw_store_read("events", &c, sizeof c) && c.version == 2 && c.n <= EVENTS_MAX) { cfg = c; return; }
+  if (hw_store_read("events", &c, sizeof c) && c.version == 2 && c.n <= EVENTS_MAX) {
+    cfg = c;
+    uint8_t rev = 0; hw_store_read("evseed", &rev, 1);
+    if (rev < 2) { add_birthdays(); rev = 2; hw_store_write("evseed", &rev, 1); hw_store_write("events", &cfg, sizeof cfg); }
+    return;
+  }
   memset(&cfg, 0, sizeof cfg);
   cfg.version = 2; cfg.presets = 0x0F; cfg.typeMask = 0x0F;
   OldDays o;
@@ -63,6 +80,8 @@ static void load() {
     if (!(o.flags & 32)) cfg.typeMask &= (uint8_t)~(1 << EV_BIRTHDAY);
   }
   seed_school();
+  add_birthdays();
+  { uint8_t rev = 2; hw_store_write("evseed", &rev, 1); }
   hw_store_write("events", &cfg, sizeof cfg);
 }
 void events_save() { load(); hw_store_write("events", &cfg, sizeof cfg); }
