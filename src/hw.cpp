@@ -15,8 +15,11 @@
 // ---------------------------------------------------------------- display
 static Arduino_DataBus* bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1,
                                                     LCD_SDIO2, LCD_SDIO3);
-static Arduino_CO5300* gfx = new Arduino_CO5300(bus, LCD_RESET, 0 /*rotation*/, LCD_WIDTH, LCD_HEIGHT,
-                                             22, 0, 0, 0);
+// NOTE: the registry (moononournation) CO5300 ctor takes an extra `ips` bool after the rotation;
+// Waveshare's bundled fork does not. Copying their example args verbatim shifts w/h and the panel
+// then only updates a thin strip. Keep `false` below.
+static Arduino_CO5300* gfx = new Arduino_CO5300(bus, LCD_RESET, 0 /*rotation*/, false /*ips*/,
+                                             LCD_WIDTH, LCD_HEIGHT, 22, 0, 0, 0);
 
 // ---------------------------------------------------------------- touch
 static std::shared_ptr<Arduino_IIC_DriveBus> iicBus =
@@ -130,17 +133,13 @@ void hw_init() {
   if (pmuOk) { pmu.enableBattDetection(); pmu.enableBattVoltageMeasure(); pmu.enableVbusVoltageMeasure(); }
 
   gfx->begin();
-  gfx->fillScreen(RGB565_BLACK);
   gfx->setBrightness(180);
+  gfx->fillScreen(RGB565_BLACK);
 
-  // reset the touch controller, then scan the bus so problems are visible on serial
+  // The FT3168 only answers I2C after a reset pulse on TP_RESET
   pinMode(TP_RESET, OUTPUT);
   digitalWrite(TP_RESET, LOW);  delay(20);
   digitalWrite(TP_RESET, HIGH); delay(150);
-  for (uint8_t a = 1; a < 127; a++) {
-    Wire.beginTransmission(a);
-    if (Wire.endTransmission() == 0) Serial.printf("i2c device at 0x%02X\n", a);
-  }
   int tries = 0;
   while (!touch->begin() && tries++ < 5) delay(100);
   Serial.printf("touch begin tries=%d\n", tries);
