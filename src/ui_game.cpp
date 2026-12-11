@@ -292,7 +292,7 @@ static void on_root_delete(lv_event_t*) {
   memset(&g, 0, sizeof g);
 }
 
-void ui_game_open(lv_obj_t* parent, void (*on_exit)(bool)) {
+static void dash_open(lv_obj_t* parent, void (*on_exit)(bool)) {
   load();
   memset(&g, 0, sizeof g);
   g.onExit = on_exit;
@@ -343,4 +343,36 @@ void ui_game_open(lv_obj_t* parent, void (*on_exit)(bool)) {
   g.last = lv_tick_get();
   g.timer = lv_timer_create(frame, 33, NULL);
   show_start();
+}
+
+// ---------------------------------------------------------------- "Play" asks which game
+static struct { lv_obj_t* root; lv_obj_t* parent; void (*onExit)(bool); } ch;
+static void ch_pick(lv_event_t* e) {
+  int w = (int)(intptr_t)lv_event_get_user_data(e);
+  lv_obj_t* parent = ch.parent; void (*cb)(bool) = ch.onExit;
+  lv_obj_delete(ch.root);
+  ch.root = NULL;
+  if (w == 0) dash_open(parent, cb); else if (w == 1) ui_math_open(parent, cb); else if (cb) cb(false);
+}
+void ui_game_open(lv_obj_t* parent, void (*on_exit)(bool)) {
+  ch.parent = parent; ch.onExit = on_exit;
+  ch.root = lv_obj_create(parent);
+  ui_plain(ch.root);
+  lv_obj_add_flag(ch.root, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_remove_flag(ch.root, LV_OBJ_FLAG_SCROLL_CHAIN);
+  lv_obj_set_size(ch.root, 410, 502);
+  lv_obj_set_pos(ch.root, 0, 0);
+  lv_obj_set_style_bg_color(ch.root, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(ch.root, LV_OPA_COVER, 0);
+  lv_obj_t* t = ui_label(ch.root, "Play what?", &lv_font_montserrat_28, 0xFFFFFF);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 40);
+  lv_obj_t* a = ui_button(ch.root, "Pet Dash", 320, 86, 0xD6457A, ch_pick, (void*)(intptr_t)0);
+  lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 110);
+  lv_obj_t* b = ui_button(ch.root, "Math Time", 320, 86, 0x2E5CB8, ch_pick, (void*)(intptr_t)1);
+  lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 214);
+  lv_obj_t* hint = ui_label(ch.root, "Dodge and catch treats,\nor learn with your pet.", &lv_font_montserrat_14, 0x9AA3B5);
+  lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 316);
+  lv_obj_t* c = ui_button(ch.root, "Back", 200, 50, 0x555B6B, ch_pick, (void*)(intptr_t)2);
+  lv_obj_align(c, LV_ALIGN_BOTTOM_MID, 0, -34);
 }

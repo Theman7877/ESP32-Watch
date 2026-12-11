@@ -312,6 +312,31 @@ static void refresh_ctl() {
   }
 }
 static void on_ctl(lv_event_t* e) { game_set_controls((uint8_t)(intptr_t)lv_event_get_user_data(e)); refresh_ctl(); }
+static lv_obj_t* gradeBtn[9];
+static void refresh_grade() {
+  for (int i = 0; i < 9; i++) {
+    bool on = math_grade() == i;
+    lv_obj_set_style_bg_color(gradeBtn[i], lv_color_hex(on ? 0x2E5CB8 : 0x23262F), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(gradeBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
+  }
+}
+static void on_grade(lv_event_t* e) { math_set_grade((uint8_t)(intptr_t)lv_event_get_user_data(e)); refresh_grade(); }
+static void page_math() {
+  lv_obj_t* p = open_page("Math Game");
+  lv_obj_t* h = ui_label(p, "Grade level for the questions", &lv_font_montserrat_18, 0xFFFFFF);
+  lv_obj_align(h, LV_ALIGN_TOP_MID, 0, 92);
+  for (int i = 0; i < 9; i++) {
+    char b[4]; if (i == 0) snprintf(b, sizeof b, "K"); else snprintf(b, sizeof b, "%d", i);
+    gradeBtn[i] = ui_button(p, b, 98, 66, 0x23262F, on_grade, (void*)(intptr_t)i);
+    lv_obj_set_style_text_font(lv_obj_get_child(gradeBtn[i], 0), &lv_font_montserrat_28, 0);
+    lv_obj_set_pos(gradeBtn[i], 40 + (i % 3) * 112, 130 + (i / 3) * 78);
+  }
+  refresh_grade();
+  lv_obj_t* n = ui_label(p, "Kindergarten is counting and adding;\ngrade 8 has equations and roots.\nPlay > Math Time to try it.", &lv_font_montserrat_14, 0x9AA3B5);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 380);
+}
+
 static void page_game() {
   lv_obj_t* p = open_page("Game"); backFn = page_pets;
   lv_obj_t* h = ui_label(p, "Pet Dash controls", &lv_font_montserrat_20, 0xFFFFFF);
@@ -466,6 +491,8 @@ static void build_list() {
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
   row(382, "Pets",        e, page_pets, 56);
+  { char g[16]; if (math_grade() == 0) snprintf(g, sizeof g, "K"); else snprintf(g, sizeof g, "Grade %d", math_grade());
+    row(444, "Math Game", g, page_math, 56); }
   rowHost = NULL;
 }
 

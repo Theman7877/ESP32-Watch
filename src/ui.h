@@ -24,7 +24,11 @@ void    ui_set_face_style(uint8_t s);
 // Pet Dash
 uint8_t game_controls();                 // 0 = tap, 1 = tilt, 2 = tilt (flipped)
 void    game_set_controls(uint8_t c);
-void    ui_game_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));
+void    ui_game_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));   // picks Pet Dash or Math Time
+void    ui_math_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));
+uint8_t math_grade();                    // 0 = Kindergarten .. 8
+void    math_set_grade(uint8_t g);
+const char* math_grade_name(uint8_t g);
 
 // Name editor: on-screen keyboard over `parent`. cb gets the typed name, or NULL if cancelled.
 void    ui_rebuild_face();               // after the kid's name changes

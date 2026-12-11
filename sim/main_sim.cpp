@@ -162,12 +162,29 @@ int main(int argc, char** argv) {
     go(2); run(1200); shot(N(out, "petface").c_str());
     pet.stage = STAGE_PRESENT; pet.hatchSecs = 0; pet.full = 20; ui_start(); run(800); shot(N(out, "present").c_str());
     pet.sleeping = true; run(1500); shot(N(out, "sleep").c_str());
+  } else if (sc == "math") {
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    run(1500); pet.happy = 40; pet.energy = 80; kid_set_name("Kalynn");
+    int gr = getenv("GRADE") ? atoi(getenv("GRADE")) : 3; math_set_grade(gr);
+    go(3); run(500);
+    tap(154, 466); run(400); shot(N(out, "choose").c_str());
+    tap(205, 257); run(400); shot(N(out, "card").c_str());                // Math Time
+    tap(205, 400); run(500); shot(N(out, "q1").c_str());                  // Start
+    int btn[4][2] = {{122, 332}, {296, 332}, {122, 414}, {296, 414}};
+    for (int i = 0; i < 10; i++) {
+      tap(btn[(i * 3) % 4][0], btn[(i * 3) % 4][1]); run(300);
+      if (i == 0) shot(N(out, "ans1").c_str());
+      if (i == 1) shot(N(out, "ans2").c_str());
+      run(1800);
+    }
+    run(500); shot(N(out, "result").c_str());
+    printf("fun %.0f\n", pet.happy);
   } else if (sc == "game") {
     extern float sim_tilt;
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
     run(1500); pet.happy = 40; pet.energy = 80;
     go(3); run(500);
-    tap(154, 466); run(300); shot(N(out, "start").c_str());              // Play -> Pet Dash card
+    tap(154, 466); run(400); tap(205, 153); run(400); shot(N(out, "start").c_str());              // Play -> Pet Dash -> card
     tap(205, 270); run(500); shot(N(out, "ready").c_str());               // Play!
     run(1400); shot(N(out, "run0").c_str());
     // steer by tapping: lanes 0 / 1 / 2 each side for a while

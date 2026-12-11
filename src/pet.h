@@ -90,6 +90,7 @@ void pet_learn(Trick t);
 bool pet_game_start();          // wakes the pet; false if it is too tired
 void pet_game_treat();          // +fun for each treat caught
 void pet_game_end();            // running is tiring
+void pet_math_end();            // thinking is only a little tiring
 
 const char* kid_name();                                        // the child's name, "" if not set
 void        kid_set_name(const char* name);

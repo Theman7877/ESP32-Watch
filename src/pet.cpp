@@ -205,6 +205,11 @@ bool pet_game_start() {
   return !(pet.stage == STAGE_PET && pet.energy < 15);
 }
 void pet_game_treat() { pet.happy = clamp100(pet.happy + GAME_TREAT_FUN); }
+void pet_math_end() {
+  float floor = pet.energy < 12 ? pet.energy : 12;
+  pet.energy = pet.energy - 3 < floor ? floor : pet.energy - 3;
+  pet_save();
+}
 void pet_game_end() {
   float floor = pet.energy < 12 ? pet.energy : 12;        // never tired enough to run away
   pet.energy = pet.energy - 8 < floor ? floor : pet.energy - 8;

@@ -47,3 +47,8 @@ One event list (name, date, type Birthday/School/Holiday/Other, every year or on
 Calendar: colored dots per type; tap a date > Add event, tap an event to edit/delete. Days Until: soonest first; the gear picks
 which types and ready-made holidays to show, and opens the full event list. A School event marked "No school" pauses School Mode
 that day. Old Days Until birthdays are migrated on first boot (NVS key "events", from "days").
+
+## Math Time
+Play now asks Pet Dash or Math Time. Math Time is 10 multiple-choice questions while the pet sits on screen blinking and
+"thinking"; it cheers on right answers (+Fun each) and looks puzzled on wrong ones (the right answer shows in green).
+Grade level (K-8) is in Settings > Math Game and drives the question types (K counting/adding up to grade 8 equations and roots). Key "mathgrade".
