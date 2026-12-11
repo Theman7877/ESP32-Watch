@@ -185,3 +185,14 @@ bool pet_can_teach() {
   return d >= 2 && pet.trickDay != d && pet.tricks != (uint16_t)((1u << TRICK_COUNT) - 1);
 }
 void pet_learn(Trick t) { pet.tricks |= (uint16_t)(1u << t); pet.trickDay = (uint8_t)pet_day(); pet_save(); }
+
+bool pet_game_start() {
+  pet.sleeping = false;
+  return !(pet.stage == STAGE_PET && pet.energy < 15);
+}
+void pet_game_treat() { pet.happy = clamp100(pet.happy + GAME_TREAT_FUN); }
+void pet_game_end() {
+  float floor = pet.energy < 12 ? pet.energy : 12;        // never tired enough to run away
+  pet.energy = pet.energy - 8 < floor ? floor : pet.energy - 8;
+  pet_save();
+}

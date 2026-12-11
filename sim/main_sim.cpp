@@ -156,6 +156,32 @@ int main(int argc, char** argv) {
     go(2); run(1200); shot(N(out, "petface").c_str());
     pet.stage = STAGE_PRESENT; pet.hatchSecs = 0; pet.full = 20; ui_start(); run(800); shot(N(out, "present").c_str());
     pet.sleeping = true; run(1500); shot(N(out, "sleep").c_str());
+  } else if (sc == "game") {
+    extern float sim_tilt;
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    run(1500); pet.happy = 40; pet.energy = 80;
+    go(3); run(500);
+    tap(154, 466); run(300); shot(N(out, "start").c_str());              // Play -> Pet Dash card
+    tap(205, 270); run(500); shot(N(out, "ready").c_str());               // Play!
+    run(1400); shot(N(out, "run0").c_str());
+    // steer by tapping: lanes 0 / 1 / 2 each side for a while
+    float f0 = pet.happy; int shots = 0;
+    for (int i = 0; i < 160; i++) {
+      run(100);
+      if (i % 9 == 4) tap((i / 9) % 2 ? 330 : 80, 250);
+      if (i % 40 == 20 && shots < 4) { char n[16]; snprintf(n, sizeof n, "run%d", ++shots); shot(N(out, n).c_str()); }
+    }
+    printf("after 16s: happy %.0f -> %.0f energy=%.0f\n", f0, pet.happy, pet.energy);
+    run(30000); shot(N(out, "over").c_str());
+    printf("after long run: happy=%.0f energy=%.0f\n", pet.happy, pet.energy);
+  } else if (sc == "gametilt") {
+    extern float sim_tiltv;
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    game_set_controls(1); run(1500); pet.energy = 90; go(3); run(500);
+    tap(154, 466); run(300); tap(205, 270); run(2000);
+    sim_tiltv = -0.6f; run(800); shot(N(out, "left").c_str());
+    sim_tiltv = 0.6f; run(800); shot(N(out, "right").c_str());
+    game_set_controls(2); run(800); shot(N(out, "flipped").c_str());      // flipped: +0.6 now steers left
   } else if (sc == "indicator") {
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
     ff(600, true); run(1100); shot(N(out, "ok").c_str());

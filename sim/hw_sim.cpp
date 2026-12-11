@@ -40,3 +40,5 @@ void hw_store_write(const char* k, const void* b, size_t n) { kv[k].assign((cons
 
 int sim_tones = 0;
 void hw_tones(const uint16_t* f, const uint16_t* ms, int n, int vol) { sim_tones++; printf("SND first=%d n=%d vol=%d\n", n ? f[0] : 0, n, vol); }
+float sim_tiltv = 0; float sim_tilt = 0;
+float hw_tilt() { return sim_tiltv; }

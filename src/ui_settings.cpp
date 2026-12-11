@@ -277,6 +277,31 @@ static void page_sound() {
   lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 366);
 }
 
+// ---------------------------------------------------------------- Game controls
+static lv_obj_t* ctlBtn[3];
+static void refresh_ctl() {
+  for (int i = 0; i < 3; i++) {
+    bool on = game_controls() == i;
+    lv_obj_set_style_bg_color(ctlBtn[i], lv_color_hex(on ? 0x2E9E5B : 0x23262F), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(ctlBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
+  }
+}
+static void on_ctl(lv_event_t* e) { game_set_controls((uint8_t)(intptr_t)lv_event_get_user_data(e)); refresh_ctl(); }
+static void page_game() {
+  lv_obj_t* p = open_page("Game"); backFn = page_pets;
+  lv_obj_t* h = ui_label(p, "Pet Dash controls", &lv_font_montserrat_20, 0xFFFFFF);
+  lv_obj_align(h, LV_ALIGN_TOP_LEFT, 40, 96);
+  static const char* names[3] = {"Tap left / right", "Tilt your wrist", "Tilt (flipped)"};
+  for (int i = 0; i < 3; i++) {
+    ctlBtn[i] = ui_button(p, names[i], 330, 58, 0x23262F, on_ctl, (void*)(intptr_t)i);
+    lv_obj_align(ctlBtn[i], LV_ALIGN_TOP_MID, 0, 132 + i * 70);
+  }
+  refresh_ctl();
+  lv_obj_t* n = ui_label(p, "If tilting steers the wrong way,\nchoose Tilt (flipped).", &lv_font_montserrat_14, 0x9AA3B5);
+  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 350);
+}
+
 // ---------------------------------------------------------------- Pets (sub-menu)
 static lv_obj_t* growBtn[3];
 static lv_obj_t* newPetLbl;
@@ -314,23 +339,23 @@ static void page_pets() {
   if (psettings.schoolOn) snprintf(cv, sizeof cv, "%s-%s", a, b); else snprintf(cv, sizeof cv, "Off");
   // rows are created on the page itself
   lv_obj_t* save = tileRef; tileRef = p;
-  row(88,  "Sleep",       sv, page_sleep, 62);
-  row(156, "School Mode", cv, page_school, 62);
+  const char* gc = game_controls() == 0 ? "Tap" : "Tilt";
+  row(84,  "Sleep",       sv, page_sleep, 56);
+  row(146, "School Mode", cv, page_school, 56);
+  row(208, "Game",        gc, page_game, 56);
   tileRef = save;
   lv_obj_t* l2 = ui_label(p, "Time to grow", &lv_font_montserrat_20, 0xFFFFFF);
-  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 238);
+  lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 278);
   static const char* names[3] = {"3 days", "5 days", "Never"};
   for (int i = 0; i < 3; i++) {
-    growBtn[i] = ui_button(p, names[i], 102, 52, 0x23262F, on_grow, (void*)(intptr_t)i);
-    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 270);
+    growBtn[i] = ui_button(p, names[i], 102, 46, 0x23262F, on_grow, (void*)(intptr_t)i);
+    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 308);
   }
   refresh_grow();
-  lv_obj_t* nb = ui_button(p, "", 320, 54, 0x8E2A2A, on_new_pet);
+  lv_obj_t* nb = ui_button(p, "", 320, 52, 0x8E2A2A, on_new_pet);
   newPetLbl = lv_obj_get_child(nb, 0);
   lv_label_set_text(newPetLbl, "Get a new present");
-  lv_obj_align(nb, LV_ALIGN_BOTTOM_MID, 0, -30);
-  lv_obj_t* nt = ui_label(p, "Your current pet will go home.", &lv_font_montserrat_14, 0x6F7686);
-  lv_obj_align(nt, LV_ALIGN_BOTTOM_MID, 0, -92);
+  lv_obj_align(nb, LV_ALIGN_BOTTOM_MID, 0, -28);
 }
 
 // ---------------------------------------------------------------- the list

@@ -8,5 +8,5 @@ if [ ! -f "$OUT/liblvgl.a" ]; then
   find "$LV/src" -name '*.c' | xargs -P"$(nproc)" -I{} sh -c 'o="'$OUT'/obj/$(echo {} | md5sum | cut -c1-12).o"; gcc '"$CF"' -c {} -o $o'
   ar rcs "$OUT/liblvgl.a" "$OUT"/obj/*.o
 fi
-g++ -std=c++17 -O1 $CF -I"$HERE/../src" "$HERE"/*.cpp "$HERE"/../src/{pet,art,sound,ui_main,ui_picker,ui_calendar,ui_settings}.cpp "$OUT/liblvgl.a" -lm -o "$OUT/sim"
+g++ -std=c++17 -O1 $CF -I"$HERE/../src" "$HERE"/*.cpp "$HERE"/../src/{pet,art,sound,ui_main,ui_picker,ui_calendar,ui_settings,ui_game}.cpp "$OUT/liblvgl.a" -lm -o "$OUT/sim"
 echo built "$OUT/sim"

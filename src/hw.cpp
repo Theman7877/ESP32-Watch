@@ -82,11 +82,16 @@ static bool armed = true;
 static uint32_t lastImuMs = 0, lastPmuMs = 0, lastStepSave = 0;
 static int battPct = -1; static bool charging = false;
 
+static float tiltVal = 0, lastAx = 0, lastAy = 0, lastAz = 0;
+float hw_tilt() { return tiltVal; }
+
 static void pollSteps() {
   if (!imuOk || !imu.getDataReady()) return;
   float x, y, z;
   if (!imu.getAccelerometer(x, y, z)) return;
   float mag = sqrtf(x * x + y * y + z * z);
+  lastAx = x; lastAy = y; lastAz = z;
+  { float t = x / (avgMag > 0.01f ? avgMag : 1.0f); t = t < -1 ? -1 : (t > 1 ? 1 : t); tiltVal += (t - tiltVal) * 0.2f; }
   avgMag += (mag - avgMag) * 0.01f;            // slow baseline (~gravity, whatever the unit)
   lpMag  += (mag - lpMag) * 0.35f;             // light smoothing
   float n = (lpMag - avgMag) / (avgMag > 0.01f ? avgMag : 1.0f);
@@ -204,6 +209,8 @@ void hw_loop() {
     if (sscanf(l.c_str(), "T %d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &s) == 6) {
       hw_set_time(y, mo, d, h, mi, s);
       Serial.println("clock set");
+    } else if (l[0] == 'A') {                                    // "A": print accelerometer (to check tilt direction)
+      Serial.printf("accel x=%.2f y=%.2f z=%.2f tilt=%.2f\n", lastAx, lastAy, lastAz, tiltVal);
     } else if (l[0] == 'B') {                                    // "B": play a test melody (speaker check)
       static const uint16_t f[] = {523, 659, 784, 1047}, ms[] = {120, 120, 120, 220};
       hw_tones(f, ms, 4, 60);

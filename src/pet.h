@@ -84,3 +84,9 @@ bool pet_hatch_ready();
 bool pet_knows(Trick t);
 bool pet_can_teach();                           // day >= 2, nothing taught today, something left to learn
 void pet_learn(Trick t);
+
+// Pet Dash (the Play game)
+#define GAME_TREAT_FUN   4      // fun gained per treat
+bool pet_game_start();          // wakes the pet; false if it is too tired
+void pet_game_treat();          // +fun for each treat caught
+void pet_game_end();            // running is tiring

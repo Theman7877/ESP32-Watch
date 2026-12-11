@@ -10,7 +10,7 @@ stopwatch, timer, steps, battery, brightness, set-time).
   3 hours of care and it hatches (progress pauses whenever a bar drops below 90% or the pet is asleep).
 - Feed: the lid lifts, a treat drops in, the lid closes (present) / the pet eats it (hatched). Sleep: "Zzz" float out of the
   box. **Every button overrides the last action**, including waking a sleeping pet.
-- Play: day 1 = dance. From day 2 Play opens a menu: perform known tricks, or teach one new trick per day.
+- Play opens **Pet Dash**, a 3-lane dodger: every treat caught adds Fun, 3 hits ends the run (costs a little energy; silent school/sleep rules apply). Steer by tap or wrist tilt (Settings > Pets > Game). "Dance / tricks" on its start card keeps the old behaviour: day 1 dance, from day 2 a menu to perform known tricks or teach one new trick per day. Serial `A` prints the accelerometer.
 - It lives 5 days (Settings > Pets: 3 days / 5 days / never), then grows up and moves on.
 - **Any bar reaching 0 and it runs away** (it never dies). Overnight bars never fall below 40%, and it wakes up hungry (<= 40% food).
 - Sleep: you choose the bedtime and the hours (Settings > Pets > Sleep, max 12 h; default 8 PM for 10 h).

@@ -23,3 +23,4 @@ void     hw_store_write(const char* key, const void* buf, size_t len);
 // whatever is playing. volume 0..100. Mute/quiet rules live in sound.cpp, not here.
 #define HW_TONES_MAX 16
 void     hw_tones(const uint16_t* freq, const uint16_t* ms, int n, int volume);
+float    hw_tilt();               // wrist roll: -1 (left) .. +1 (right), smoothed; 0 when flat

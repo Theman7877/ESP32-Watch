@@ -413,6 +413,17 @@ static void open_trick_menu() {
   ui_button(menu, "Close", 340, 46, 0x555B6B, on_menu_close);
 }
 
+static void game_exit(bool wantTricks) {
+  eventBusy = false;
+  act_begin();
+  if (wantTricks) {
+    if (pet_day() >= 2) open_trick_menu(); else do_dance();
+  } else {
+    art_reset(petArt); art_set_mood(petArt, pet_mood()); art_idle_bob(petArt, 7);
+  }
+  pet_refresh();
+}
+
 static void act_play(lv_event_t*) {
   if (pet.stage == STAGE_PRESENT) {
     act_begin();
@@ -421,9 +432,13 @@ static void act_play(lv_event_t*) {
     pet_refresh();
     return;
   }
+  act_begin();
+  if (pet_is_school()) { show_toast("School time! Play later"); act_after(1200); return; }
+  if (pet.energy < 15) { show_toast("Too tired!"); art_wiggle(petArt); act_after(900); return; }
   pet.sleeping = false;
-  if (pet_day() >= 2) { act_begin(); open_trick_menu(); pet_refresh(); return; }
-  do_dance();
+  eventBusy = true;                                        // hold hatch/run-away cards until the game is closed
+  ui_game_open(petTile, game_exit);
+  pet_refresh();
 }
 
 static void act_pet(lv_event_t*) {

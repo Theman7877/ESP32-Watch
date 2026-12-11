@@ -14,3 +14,8 @@ void    ui_build_calendar(lv_obj_t* tile);
 void    ui_build_settings(lv_obj_t* tile);
 uint8_t ui_face_style();                 // 0 = analog, 1 = pet face
 void    ui_set_face_style(uint8_t s);
+
+// Pet Dash
+uint8_t game_controls();                 // 0 = tap, 1 = tilt, 2 = tilt (flipped)
+void    game_set_controls(uint8_t c);
+void    ui_game_open(lv_obj_t* parent, void (*on_exit)(bool wantTricks));
