@@ -3,7 +3,9 @@
 #include <string.h>
 
 PetState pet;
-static const uint32_t MAGIC = 0x50455432;  // "PET2"
+PetSettings psettings = {10, 5};
+static const uint32_t MAGIC = 0x50455433;  // "PET3"
+static bool g_night = false, g_nightKnown = false;
 
 static const char* kSpecies[PET_COUNT] = {"Alien", "Elf", "Dog", "Cat", "Bunny"};
 static const char* kNames[PET_COUNT]   = {"Blip", "Jingle", "Biscuit", "Mochi", "Clover"};
@@ -11,66 +13,139 @@ static const char* kBlurb[PET_COUNT]   = {"Curious space explorer", "Santa's tin
                                           "Loyal and always hungry", "Sleepy and a bit sassy",
                                           "Bouncy and shy"};
 static const uint32_t kPaper[PET_COUNT] = {0x7C4DFF, 0x2E9E5B, 0x2F80ED, 0xEB5FA0, 0xF2B01E};
+static const char* kTricks[TRICK_COUNT] = {"Spin", "Bow", "Roll", "Backflip", "Moonwalk",
+                                           "Handstand", "Jump", "Cartwheel"};
 
 const char* pet_species(PetType t)       { return kSpecies[t]; }
 const char* pet_default_name(PetType t)  { return kNames[t]; }
 const char* pet_blurb(PetType t)         { return kBlurb[t]; }
 uint32_t pet_present_color(PetType t)    { return kPaper[t]; }
+const char* trick_name(Trick t)          { return kTricks[t]; }
 
 static float clamp100(float v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 
 void pet_load() {
+  pet_settings_load();
   PetState tmp;
   if (hw_store_read("pet", &tmp, sizeof(tmp)) && tmp.magic == MAGIC) pet = tmp;
   else { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; }
 }
+void pet_settings_load() {
+  PetSettings s;
+  if (hw_store_read("psettings", &s, sizeof(s)) && s.sleepHours >= 1 && s.sleepHours <= 12 &&
+      (s.growDays == 3 || s.growDays == 5 || s.growDays == 0)) psettings = s;
+}
+void pet_settings_save() { hw_store_write("psettings", &psettings, sizeof(psettings)); }
+int pet_life_days() { return psettings.growDays; }
+
 void pet_save() { hw_store_write("pet", &pet, sizeof(pet)); }
 
 void pet_adopt(PetType t, uint32_t now) {
   memset(&pet, 0, sizeof(pet));
-  pet.magic = MAGIC; pet.adopted = true; pet.type = t;
+  pet.magic = MAGIC; pet.adopted = true; pet.type = t; pet.stage = STAGE_PRESENT;
   strncpy(pet.name, pet_default_name(t), sizeof(pet.name) - 1);
-  pet.full = 80; pet.happy = 90; pet.energy = 90; pet.clean = 100;
-  pet.lastEpoch = pet.bornEpoch = now;
+  pet.full = pet.happy = pet.energy = pet.clean = 100;
+  pet.lastEpoch = pet.giftEpoch = now;
   pet_save();
 }
+
+void pet_hatch(uint32_t now) {
+  pet.stage = STAGE_PET;
+  pet.bornEpoch = now;
+  pet.sleeping = false;
+  pet.hatchSecs = HATCH_SECS;
+  pet.happy = 100;
+  pet_save();
+}
+
 void pet_release() { memset(&pet, 0, sizeof(pet)); pet.magic = MAGIC; pet_save(); }
 
+bool pet_is_night() { return g_night; }
+
+void pet_update_night(int hour) {
+  bool night = ((hour - PET_BED_HOUR + 24) % 24) < (int)psettings.sleepHours;
+  if (!g_nightKnown) {                      // first call after boot: compare with what we last saw
+    g_nightKnown = true;
+    uint8_t last = 0;
+    g_night = hw_store_read("night", &last, 1) ? (last != 0) : night;
+  }
+  if (night == g_night) return;
+  g_night = night;
+  uint8_t v = night ? 1 : 0;
+  hw_store_write("night", &v, 1);
+  if (pet.stage != STAGE_PRESENT && pet.stage != STAGE_PET) return;
+  pet.sleeping = night;                     // bedtime -> asleep; morning -> awake and hungry
+  if (!night && pet.full > NIGHT_FLOOR) pet.full = NIGHT_FLOOR;
+  pet_save();
+}
+
 void pet_tick(uint32_t now) {
-  if (!pet.adopted) return;
+  if (pet.stage != STAGE_PRESENT && pet.stage != STAGE_PET) return;
   if (now <= pet.lastEpoch) { pet.lastEpoch = now; return; }
   float dt = (float)(now - pet.lastEpoch);
-  if (dt > 48 * 3600) dt = 48 * 3600;          // never punish long gaps beyond 2 days
   pet.lastEpoch = now;
+  const bool live = dt <= 60;               // longer gaps = watch was off: catch up gently
+  if (dt > 8 * 3600) dt = 8 * 3600;
   const float h = dt / 3600.0f;
-  pet.full  = clamp100(pet.full  - 6 * h);
-  pet.happy = clamp100(pet.happy - 4 * h);
-  pet.clean = clamp100(pet.clean - 3 * h);
+
+  auto drain = [&](float& v, float rate) {
+    float nv = v - rate * h;
+    if (pet.sleeping) { float floor = v < NIGHT_FLOOR ? v : NIGHT_FLOOR; if (nv < floor) nv = floor; }
+    v = clamp100(nv);
+  };
+  drain(pet.full, 6); drain(pet.happy, 4); drain(pet.clean, 3);
   if (pet.sleeping) {
     pet.energy = clamp100(pet.energy + 25 * h);
-    if (pet.energy >= 100) pet.sleeping = false;
+    if (pet.energy >= 100 && !g_night) pet.sleeping = false;   // overnight: sleep in until morning
   } else {
     pet.energy = clamp100(pet.energy - 3 * h);
-    if (pet.energy <= 0) pet.sleeping = true;   // collapses into a nap
+    if (pet.energy <= 5) pet.sleeping = true;                   // too tired: collapses into a nap
+  }
+
+  if (!live) {                              // never run away just because the watch was off
+    float* all[4] = {&pet.full, &pet.happy, &pet.energy, &pet.clean};
+    for (float* v : all) if (*v < 20) *v = 20;
+    return;
+  }
+
+  float* bars[4] = {&pet.full, &pet.happy, &pet.energy, &pet.clean};
+  for (int i = 0; i < 4; i++) {
+    if (*bars[i] <= 0.01f) { pet.stage = STAGE_AWAY; pet.awayStat = i; pet.sleeping = false; pet_save(); return; }
+  }
+
+  if (pet.stage == STAGE_PRESENT) {
+    bool good = !pet.sleeping;
+    for (float* v : bars) if (*v < HATCH_MIN) good = false;
+    if (good) pet.hatchSecs += dt;
+  } else if (psettings.growDays && !pet.sleeping && now - pet.bornEpoch >= (uint32_t)psettings.growDays * 86400u) {
+    pet.stage = STAGE_GROWN; pet_save();
   }
 }
 
 void pet_walk(uint32_t steps) { pet.happy = clamp100(pet.happy + steps * 0.05f); }
 
 bool pet_feed() {
-  if (pet.sleeping || pet.full > 95) return false;
+  pet.sleeping = false;
+  if (pet.full >= 98) return false;
   pet.full = clamp100(pet.full + 25);
   return true;
 }
 bool pet_play() {
-  if (pet.sleeping || pet.energy < 15) return false;
+  pet.sleeping = false;
+  if (pet.energy < 15) return false;
   pet.happy = clamp100(pet.happy + 20);
   pet.energy = clamp100(pet.energy - 10);
   pet.full = clamp100(pet.full - 5);
   return true;
 }
-void pet_clean() { pet.clean = 100; pet.happy = clamp100(pet.happy + 3); }
-void pet_toggle_sleep() { pet.sleeping = !pet.sleeping; }
+void pet_clean() { pet.sleeping = false; pet.clean = 100; pet.happy = clamp100(pet.happy + 3); }
+
+bool pet_toggle_sleep() {
+  if (pet.sleeping) { pet.sleeping = false; return true; }
+  if (pet.energy >= 95 && !g_night) return false;                // not tired
+  pet.sleeping = true;
+  return true;
+}
 
 Mood pet_mood() {
   if (pet.sleeping) return MOOD_SLEEP;
@@ -82,3 +157,19 @@ Mood pet_mood() {
   if (pet.happy > 65 && m > 45) return MOOD_HAPPY;
   return MOOD_OK;
 }
+
+int pet_day() {
+  if (pet.stage != STAGE_PET) return 0;
+  int d = (int)((pet.lastEpoch - pet.bornEpoch) / 86400u) + 1;
+  int cap = psettings.growDays ? psettings.growDays : 99;
+  return d > cap ? cap : d;
+}
+int pet_hatch_pct() { int p = (int)(pet.hatchSecs * 100.0f / HATCH_SECS); return p > 100 ? 100 : p; }
+bool pet_hatch_ready() { return pet.stage == STAGE_PRESENT && pet.hatchSecs >= HATCH_SECS; }
+
+bool pet_knows(Trick t) { return (pet.tricks >> t) & 1; }
+bool pet_can_teach() {
+  int d = pet_day();
+  return d >= 2 && pet.trickDay != d && pet.tricks != (uint16_t)((1u << TRICK_COUNT) - 1);
+}
+void pet_learn(Trick t) { pet.tricks |= (uint16_t)(1u << t); pet.trickDay = (uint8_t)pet_day(); pet_save(); }

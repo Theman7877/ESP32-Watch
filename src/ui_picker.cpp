@@ -7,12 +7,9 @@
 #include "hw.h"
 
 static const float PICK_SCALE = 1.2f;       // pet size in the carousel
-static const float PRESENT_SCALE = 1.2f;
 
 static lv_obj_t *scr, *carousel, *title, *nameLbl, *blurbLbl, *unwrapBtn, *dots[PET_COUNT];
 static PetType cur = PET_ALIEN;
-static PresentArt present;
-static lv_obj_t* homeBtn = NULL;
 
 static void select_pet(int idx) {
   if (idx < 0) idx = 0;
@@ -34,37 +31,9 @@ static void on_scroll(lv_event_t* e) {
   if (idx != (int)cur) select_pet(idx);
 }
 
-static void on_home(lv_event_t*) { ui_show_main(); }
-
-static void on_present_opened(void*) {
-  pet_adopt(cur, hw_epoch());
-  art_set_mood(present.pet, MOOD_HAPPY);
-  art_idle_bob(present.pet, 8, -(int)(96 * PRESENT_SCALE));
-  lv_label_set_text_fmt(title, "Meet %s!", pet.name);
-  lv_obj_set_style_text_color(title, lv_color_hex(0xFFE27A), 0);
-  lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 18);
-  homeBtn = ui_button(scr, "Take me home", 240, 54, 0x2E9E5B, on_home);
-  lv_obj_align(homeBtn, LV_ALIGN_BOTTOM_MID, 0, -16);
-}
-
-static void confetti_timer(lv_timer_t* t) {
-  art_confetti(scr, 205, 300, 42);
-  lv_timer_delete(t);
-}
-
-static void on_unwrap(lv_event_t*) {
-  lv_obj_add_flag(carousel, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(nameLbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(blurbLbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(unwrapBtn, LV_OBJ_FLAG_HIDDEN);
-  for (int i = 0; i < PET_COUNT; i++) lv_obj_add_flag(dots[i], LV_OBJ_FLAG_HIDDEN);
-  lv_label_set_text(title, "Unwrapping...");
-
-  present = art_present_create(scr, cur, cur, PRESENT_SCALE);
-  lv_obj_align(present.root, LV_ALIGN_BOTTOM_MID, 0, -74);
-  art_present_open(&present, PRESENT_SCALE, on_present_opened, NULL);
-  lv_timer_t* t = lv_timer_create(confetti_timer, 1050, NULL);
-  lv_timer_set_repeat_count(t, 1);
+static void on_pick(lv_event_t*) {
+  pet_adopt(cur, hw_epoch());      // you receive it as a wrapped present
+  ui_show_main();
 }
 
 void ui_show_picker() {
@@ -73,7 +42,6 @@ void ui_show_picker() {
   scr = lv_obj_create(NULL);
   lv_obj_set_style_bg_color(scr, lv_color_hex(0x000000), 0);
   lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
-  homeBtn = NULL;
 
   title = ui_label(scr, "Choose your friend", &lv_font_montserrat_28, 0xFFFFFF);
   lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 16);
@@ -124,7 +92,7 @@ void ui_show_picker() {
     lv_obj_set_style_bg_opa(dots[i], LV_OPA_COVER, 0);
     lv_obj_set_pos(dots[i], 205 - (PET_COUNT * 24) / 2 + i * 24 + 6, 428);
   }
-  unwrapBtn = ui_button(scr, "Unwrap me!", 240, 50, 0xD62828, on_unwrap);
+  unwrapBtn = ui_button(scr, "Pick this one!", 240, 50, 0xD62828, on_pick);
   lv_obj_align(unwrapBtn, LV_ALIGN_BOTTOM_MID, 0, -14);
   select_pet(0);
 

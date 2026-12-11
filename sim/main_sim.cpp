@@ -11,6 +11,7 @@
 void sim_set_time(int, int, int);
 void sim_set_battery(int, bool);
 void sim_clear_store();
+void sim_add_seconds(long);
 
 static const int W = 410, H = 502;
 static uint16_t fb[W * H];
@@ -49,8 +50,25 @@ static void swipe(int x0, int y0, int x1, int y1, int ms = 300) {
 }
 static void tap(int x, int y) { tx = x; ty = y; tdown = true; run(80); tdown = false; run(120); }
 
+
+static int curTile = 2;   // watch face
+static void go(int t) {
+  while (curTile < t) { swipe(350, 250, 50, 250); curTile++; }
+  while (curTile > t) { swipe(50, 250, 350, 250); curTile--; }
+}
+// fast-forward the pet's clock in 1 s steps; `care` keeps the bars topped up like an attentive owner
+static void ff(long secs, bool care) {
+  for (long i = 0; i < secs; i++) {
+    sim_add_seconds(1);
+    pet_update_night(hw_now().h);
+    pet_tick(hw_epoch());
+    if (care && i % 300 == 0 && !pet.sleeping) { pet.full = pet.happy = pet.clean = 100; if (pet.energy < 95) pet.energy = 100; }
+  }
+}
+static std::string N(const std::string& p, const char* n) { return p + "_" + n + ".ppm"; }
+
 int main(int argc, char** argv) {
-  std::string sc = argc > 1 ? argv[1] : "main";
+  std::string sc = argc > 1 ? argv[1] : "present";
   std::string out = argc > 2 ? argv[2] : "/tmp/shot";
   lv_init();
   lv_tick_set_cb([]() -> uint32_t { return fakeMs; });
@@ -61,29 +79,87 @@ int main(int argc, char** argv) {
   lv_indev_t* in = lv_indev_create();
   lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(in, touch_read);
-
   pet_load();
+  PetType type = (PetType)(argc > 3 ? atoi(argv[3]) : PET_ELF);
+
   if (sc == "picker") {
-    ui_start();
-    run(800); shot((out + "_0.ppm").c_str());
-    for (int i = 1; i < 5; i++) { swipe(300, 200, 60, 200); shot((out + "_" + std::to_string(i) + ".ppm").c_str()); }
-  } else if (sc == "unwrap") {
-    ui_start();
-    run(600);
-    swipe(300, 200, 60, 200); swipe(300, 200, 60, 200);   // pick the dog
-    tap(205, 480);                                        // Unwrap
-    int ts[] = {300, 700, 1100, 1500, 1900, 2400, 3200};
+    ui_start(); run(800); shot(N(out, "0").c_str());
+    swipe(300, 200, 60, 200); swipe(300, 200, 60, 200); shot(N(out, "2").c_str());
+  } else if (sc == "present") {              // the closed present: watch face, pet tile, feed, sleep
+    sim_set_time(14, 0, 0);
+    pet_adopt(type, hw_epoch()); ui_start(); run(600);
+    shot(N(out, "intro").c_str());
+    go(2); shot(N(out, "watch").c_str());
+    go(3); shot(N(out, "pres").c_str());
+    tap(205, 452); run(300);                 // dismiss the intro card
+    pet.full = 55; pet.energy = 40;          // hungry and tired
+    tap(55, 466);                           // Feed
+    int fs[] = {200, 450, 800, 1100, 1500};
     uint32_t last = 0;
-    for (int i = 0; i < 7; i++) { run(ts[i] - last); last = ts[i]; shot((out + "_" + std::to_string(i) + ".ppm").c_str()); }
-  } else if (sc == "main") {
-    pet_adopt((PetType)(argc > 3 ? atoi(argv[3]) : PET_BUNNY), hw_epoch());
-    ui_start();
-    run(800); shot((out + "_watch.ppm").c_str());
-    swipe(350, 250, 50, 250); shot((out + "_pet.ppm").c_str());
-    tap(100, 466);   // feed (now fed already? may refuse)
-    run(300); shot((out + "_feed.ppm").c_str());
-    swipe(350, 250, 50, 250); shot((out + "_settings.ppm").c_str());
-    swipe(50, 250, 350, 250); swipe(50, 250, 350, 250); swipe(50, 250, 350, 250); shot((out + "_tools.ppm").c_str());
+    for (int i = 0; i < 5; i++) { run(fs[i] - last); last = fs[i]; shot(N(out, (std::string("feed") + std::to_string(i)).c_str()).c_str()); }
+    run(1500); tap(253, 466);                // Sleep
+    run(1500); shot(N(out, "zzz1").c_str()); run(1500); shot(N(out, "zzz2").c_str());
+    tap(55, 466); run(300); shot(N(out, "wake").c_str());   // Feed wakes it up (override)
+    printf("sleeping after feed = %d\n", pet.sleeping);
+  } else if (sc == "hatch") {
+    sim_set_time(9, 0, 0);
+    pet_adopt(type, hw_epoch()); ui_start(); run(600); go(3); tap(205, 452); run(300);
+    ff(3600, true); run(1100); printf("after 1h pct=%d\n", pet_hatch_pct()); shot(N(out, "h33").c_str());
+    ff(7300, true); run(1100); printf("after 3h pct=%d ready=%d\n", pet_hatch_pct(), pet_hatch_ready());
+    run(300); shot(N(out, "pop0").c_str()); run(1400); shot(N(out, "pop1").c_str());
+    run(900); shot(N(out, "pop2").c_str()); run(1500); shot(N(out, "pop3").c_str());
+    run(3500); shot(N(out, "pet").c_str()); printf("stage=%d\n", pet.stage);
+  } else if (sc == "pet") {                  // living pet: day 1 dance, day 2 menu / teach / perform
+    sim_set_time(9, 0, 0);
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); pet.full = 60; ui_start(); run(600); go(3);
+    shot(N(out, "alive").c_str());
+    tap(55, 466); run(250); shot(N(out, "eat0").c_str()); run(450); shot(N(out, "eat1").c_str()); run(500); shot(N(out, "eat2").c_str()); run(1500);
+    run(10);
+    tap(154, 466); run(700); shot(N(out, "dance").c_str()); run(2500);
+    ff(86400 + 3600, true); run(1200);       // day 2
+    printf("day=%d can_teach=%d\n", pet_day(), pet_can_teach());
+    tap(154, 466); run(400); shot(N(out, "menu").c_str());
+    // teach the first trick in the 'Teach' list (scroll down in the menu)
+    tap(205, 168);                           // Teach: Spin
+    int ts[] = {300, 700, 1500, 2300, 2900, 3400, 4200};
+    uint32_t last = 0;
+    for (int i = 0; i < 7; i++) { run(ts[i] - last); last = ts[i]; shot(N(out, (std::string("teach") + std::to_string(i)).c_str()).c_str()); }
+    printf("knows spin=%d trickDay=%d can_teach=%d\n", pet_knows(TRICK_SPIN), pet.trickDay, pet_can_teach());
+  } else if (sc == "trick") {
+    sim_set_time(9, 0, 0);
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600); go(3);
+    ff(86400 + 3600, true); run(1200);
+    pet.tricks = 0xFF; pet.trickDay = 2; pet_save();
+    tap(154, 466); run(300); shot(N(out, "menuall").c_str());
+  } else if (sc == "end") {
+    sim_set_time(9, 0, 0);
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); pet.tricks = 0x0B; ui_start(); run(600); go(3);
+    ff(5 * 86400 + 7200, true); run(1500); shot(N(out, "grown0").c_str()); run(900); shot(N(out, "grown1").c_str());
+    printf("stage after 5 days = %d\n", pet.stage);
+  } else if (sc == "away") {
+    sim_set_time(9, 0, 0);
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600); go(3);
+    pet.full = 0.004f; ff(5, false); run(1200); shot(N(out, "away0").c_str()); run(1500); shot(N(out, "away1").c_str());
+    printf("stage=%d reason=%d\n", pet.stage, pet.awayStat);
+  } else if (sc == "night") {
+    sim_set_time(19, 59, 50);
+    pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600); go(3);
+    ff(20, false); printf("20:00 sleeping=%d\n", pet.sleeping); run(800); shot(N(out, "bed").c_str());
+    pet.full = 100; ff(10 * 3600 - 30, false); printf("05:59 sleeping=%d full=%.0f\n", pet.sleeping, pet.full);
+    ff(60, false); printf("06:00 sleeping=%d full=%.0f\n", pet.sleeping, pet.full);
+  } else if (sc == "cal") {
+    sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(1); shot(N(out, "cal").c_str());
+    tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
+    tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "settings") {
+    sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(4); shot(N(out, "list").c_str());
+    tap(205, 116); run(400); shot(N(out, "time").c_str()); tap(80, 30); run(300);
+    tap(205, 276); run(400); shot(N(out, "bright").c_str()); tap(80, 30); run(300);
+    tap(205, 356); run(400); shot(N(out, "pets").c_str());
+    tap(375, 150); tap(375, 150); tap(160, 320); run(300); shot(N(out, "pets2").c_str());
+    printf("sleepHours=%d grow=%d\n", psettings.sleepHours, psettings.growDays);
   }
   return 0;
 }

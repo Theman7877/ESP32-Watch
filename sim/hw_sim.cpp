@@ -5,20 +5,29 @@
 #include <vector>
 #include <string.h>
 
-static WTime T = {2026, 12, 11, 10, 8, 30, 5};
+#include <time.h>
+static uint32_t E = 1796983710u;   // 2026-12-11 10:08:30 UTC
+static WTime fromEpoch(uint32_t e) {
+  time_t t = e; struct tm m; gmtime_r(&t, &m);
+  return {m.tm_year + 1900, m.tm_mon + 1, m.tm_mday, m.tm_hour, m.tm_min, m.tm_sec, m.tm_wday};
+}
 static int batt = 82; static bool chg = false; static uint32_t stp = 4321;
 static std::map<std::string, std::vector<uint8_t>> kv;
 
-void sim_set_time(int h, int mi, int s) { T.h = h; T.mi = mi; T.s = s; }
+void sim_set_time(int h, int mi, int s) { E = E - E % 86400 + h * 3600 + mi * 60 + s; }
+void sim_add_seconds(long s) { E += s; }
 void sim_set_battery(int p, bool c) { batt = p; chg = c; }
 void sim_set_steps(uint32_t s) { stp = s; }
 void sim_clear_store() { kv.clear(); }
 
 void hw_init() {}
 void hw_loop() {}
-WTime hw_now() { return T; }
-uint32_t hw_epoch() { return (uint32_t)T.h * 3600 + T.mi * 60 + T.s + 1700000000u; }
-void hw_set_time(int y, int mo, int d, int h, int mi, int s) { T = {y, mo, d, h, mi, s, T.wday}; }
+WTime hw_now() { return fromEpoch(E); }
+uint32_t hw_epoch() { return E; }
+void hw_set_time(int y, int mo, int d, int h, int mi, int s) {
+  struct tm m = {}; m.tm_year = y - 1900; m.tm_mon = mo - 1; m.tm_mday = d; m.tm_hour = h; m.tm_min = mi; m.tm_sec = s;
+  E = (uint32_t)timegm(&m);
+}
 int hw_battery_pct() { return batt; }
 bool hw_charging() { return chg; }
 void hw_brightness(uint8_t) {}

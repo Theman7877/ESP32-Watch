@@ -5,6 +5,19 @@ Pick an alien, elf, dog, cat or bunny, unwrap it from a present, then raise it
 while it lives on your wrist next to a normal watch (analog + digital face,
 stopwatch, timer, steps, battery, brightness, set-time).
 
+## How the pet works
+- **Pick an animal** (swipe), receive it as a **wrapped present**. Keep Food, Fun, Energy and Clean at 90%+ for about
+  3 hours of care and it hatches (progress pauses whenever a bar drops below 90% or the pet is asleep).
+- Feed: the lid lifts, a treat drops in, the lid closes (present) / the pet eats it (hatched). Sleep: "Zzz" float out of the
+  box. **Every button overrides the last action**, including waking a sleeping pet.
+- Play: day 1 = dance. From day 2 Play opens a menu: perform known tricks, or teach one new trick per day.
+- It lives 5 days (Settings > Pets: 3 days / 5 days / never), then grows up and moves on.
+- **Any bar reaching 0 and it runs away** (it never dies). Overnight bars never fall below 40%, and it wakes up hungry (<= 40% food).
+- Sleeps 8 PM for N hours (Settings > Pets, max 12; default 10 h = until 6 AM).
+
+## Screens (swipe left/right)
+Stopwatch/Timer | Calendar (tap a date for details) | Watch face | Pet | Settings (Time, Date, Brightness, Pets)
+
 Pets are currently drawn from LVGL shapes (`src/art.cpp`); real sprite art can be swapped in later.
 
 ## Build and flash

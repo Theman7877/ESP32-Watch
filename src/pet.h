@@ -4,31 +4,73 @@
 enum PetType : uint8_t { PET_ALIEN, PET_ELF, PET_DOG, PET_CAT, PET_BUNNY, PET_COUNT };
 enum Mood : uint8_t { MOOD_HAPPY, MOOD_OK, MOOD_SAD, MOOD_SLEEP };
 
+// Life cycle:  PRESENT (hatching, ~3 h of good care) -> PET (5 days) -> GROWN (moves on)
+//                         any stat reaching 0 at any point -> AWAY (ran away)
+enum Stage : uint8_t { STAGE_NONE, STAGE_PRESENT, STAGE_PET, STAGE_AWAY, STAGE_GROWN };
+
+enum Trick : uint8_t { TRICK_SPIN, TRICK_BOW, TRICK_ROLL, TRICK_FLIP, TRICK_MOONWALK,
+                       TRICK_HANDSTAND, TRICK_JUMP, TRICK_CARTWHEEL, TRICK_COUNT };
+
+#define HATCH_SECS      (3 * 3600)   // time with every bar >= HATCH_MIN needed to hatch
+#define HATCH_MIN       90.0f
+#define NIGHT_FLOOR     40.0f        // bars never drop below this while asleep, and food is <= this at wake-up
+#define PET_BED_HOUR    20           // bedtime; how long it sleeps is a setting (default 10 h -> wakes at 06:00)
+
+// User-adjustable pet settings (persisted separately from the pet itself)
+struct PetSettings {
+  uint8_t sleepHours;   // 1..12
+  uint8_t growDays;     // 3, 5, or 0 = never grows up
+};
+extern PetSettings psettings;
+void pet_settings_load();
+void pet_settings_save();
+int  pet_life_days();   // 0 = never
+
 struct PetState {
   uint32_t magic;
   bool     adopted;
   bool     sleeping;
   PetType  type;
+  Stage    stage;
   char     name[16];
-  float    full, happy, energy, clean;   // 0..100, higher is better
+  float    full, happy, energy, clean;   // 0..100, higher is better (bar order: food, fun, energy, clean)
+  float    hatchSecs;                    // accumulated good-care time while in the present
   uint32_t lastEpoch;
-  uint32_t bornEpoch;
+  uint32_t giftEpoch;                    // when the present arrived
+  uint32_t bornEpoch;                    // when it hatched
+  uint16_t tricks;                       // learned-trick bitmask
+  uint8_t  trickDay;                     // last pet-day a trick was taught (0 = never)
+  uint8_t  awayStat;                     // which bar hit zero (0 food, 1 fun, 2 energy, 3 clean)
 };
 extern PetState pet;
 
 const char* pet_species(PetType t);
 const char* pet_default_name(PetType t);
 const char* pet_blurb(PetType t);
-uint32_t    pet_present_color(PetType t);   // wrapping paper colour
+uint32_t    pet_present_color(PetType t);
+const char* trick_name(Trick t);
 
 void pet_load();
 void pet_save();
-void pet_adopt(PetType t, uint32_t nowEpoch);
-void pet_release();                          // back to "no pet", for a new present
-void pet_tick(uint32_t nowEpoch);
-void pet_walk(uint32_t steps);               // steps make the pet happy
-bool pet_feed();                             // false if refused (asleep / full)
-bool pet_play();                             // false if refused (asleep / tired)
+void pet_adopt(PetType t, uint32_t nowEpoch);   // receive a wrapped present
+void pet_hatch(uint32_t nowEpoch);              // present -> living pet
+void pet_release();                             // forget the pet (after run-away / growing up / reset)
+
+void pet_update_night(int hour);                // bedtime / wake-up transitions
+bool pet_is_night();
+void pet_tick(uint32_t nowEpoch);               // drain, hatching progress, ageing, run-away
+void pet_walk(uint32_t steps);
+
+// Every action wakes the pet (it overrides sleep).
+bool pet_feed();                                // false if not hungry
+bool pet_play();                                // false if too tired
 void pet_clean();
-void pet_toggle_sleep();
+bool pet_toggle_sleep();                        // false if it refused (not tired)
 Mood pet_mood();
+
+int  pet_day();                                 // 1..LIFE_DAYS while a living pet, else 0
+int  pet_hatch_pct();                           // 0..100
+bool pet_hatch_ready();
+bool pet_knows(Trick t);
+bool pet_can_teach();                           // day >= 2, nothing taught today, something left to learn
+void pet_learn(Trick t);
