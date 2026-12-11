@@ -433,17 +433,19 @@ static void row(int y, const char* name, const char* value, PageFn fn, int h) {
 }
 
 // ---------------------------------------------------------------- Days Until
-static void on_days_go(lv_event_t*)  { ui_goto_days(); }
-static void on_days_cfg(lv_event_t*) { ui_goto_days(); ui_days_config(); }
+static void on_days_go(lv_event_t*)  { ui_goto_days(); build_list(); }          // leave Settings back at its main list
+static void on_days_cfg(lv_event_t*) { ui_goto_days(); ui_days_config(); build_list(); }
 static void page_days() {
   lv_obj_t* p = open_page("Days Until");
+  lv_obj_t* c = ui_button(p, "Choose what\nto show", 340, 100, 0x2E5CB8, on_days_cfg);
+  lv_obj_set_style_text_font(lv_obj_get_child(c, 0), &lv_font_montserrat_28, 0);
+  lv_obj_set_style_text_align(lv_obj_get_child(c, 0), LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 92);
   lv_obj_t* n = ui_label(p, "A countdown screen to Christmas,\nbirthdays and more. It lives between\nthe stopwatch and the calendar.", &lv_font_montserrat_16, 0xB8BFCC);
   lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
-  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 100);
-  lv_obj_t* g = ui_button(p, "Take me there", 330, 64, 0x2E9E5B, on_days_go);
-  lv_obj_align(g, LV_ALIGN_TOP_MID, 0, 210);
-  lv_obj_t* c = ui_button(p, "Choose what to show", 330, 56, 0x2E5CB8, on_days_cfg);
-  lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 290);
+  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 218);
+  lv_obj_t* g = ui_button(p, "Take me there", 300, 56, 0x2E9E5B, on_days_go);
+  lv_obj_align(g, LV_ALIGN_BOTTOM_MID, 0, -50);
 }
 
 static void build_list() {

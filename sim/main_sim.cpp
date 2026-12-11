@@ -329,6 +329,11 @@ int main(int argc, char** argv) {
     go(1); shot(N(out, "cal").c_str());
     tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
     tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "dayspage") {
+    sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(4); run(300); tap(205, 286); run(500); shot(N(out, "page").c_str());
+    tap(205, 424); run(1200); shot(N(out, "there").c_str());
+    goRaw(5); run(600); shot(N(out, "back").c_str());
   } else if (sc == "settings") {
     sim_set_time(9, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
     go(4); shot(N(out, "list").c_str());
