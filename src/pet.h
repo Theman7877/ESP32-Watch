@@ -33,6 +33,21 @@ void pet_settings_load();
 void pet_settings_save();
 int  pet_life_days();   // 0 = never
 
+// The care rules, in one place (the bar info window reads these too)
+#define FEED_PCT          25.0f   // food gained per feeding
+#define PLAY_FUN          20.0f   // fun gained per play
+#define PLAY_ENERGY       10.0f   // energy spent per play (pets only; a present never tires)
+#define PLAY_FOOD          5.0f   // food spent per play
+#define CLEAN_FUN          3.0f   // bonus fun for a bath
+#define SLEEP_REST_PH     75.0f   // energy gained per hour asleep
+#define DRAIN_FOOD_PET     6.0f   // % per hour
+#define DRAIN_FOOD_PRESENT 3.0f
+#define DRAIN_FUN          4.0f
+#define DRAIN_CLEAN        3.0f
+#define DRAIN_ENERGY       3.0f   // awake pets only
+#define STEP_FUN           0.05f  // fun per step walked
+float pet_bar_rate(int bar);      // change per hour right now (bar 0 food, 1 fun, 2 energy, 3 clean); negative = falling
+
 #define SCHOOL_DRAIN    0.25f        // School Mode: bars fall at a quarter of the usual speed
 
 struct PetState {

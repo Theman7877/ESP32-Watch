@@ -123,13 +123,13 @@ void pet_tick(uint32_t now) {
     v = clamp100(nv);
   };
   const float k = g_school ? SCHOOL_DRAIN : 1.0f;                // School Mode: reduced needs
-  drain(pet.full, (pet.stage == STAGE_PRESENT ? 3 : 6) * k);    // gentler while it is still a present
-  drain(pet.happy, 4 * k); drain(pet.clean, 3 * k);
+  drain(pet.full, (pet.stage == STAGE_PRESENT ? DRAIN_FOOD_PRESENT : DRAIN_FOOD_PET) * k);    // gentler while it is still a present
+  drain(pet.happy, DRAIN_FUN * k); drain(pet.clean, DRAIN_CLEAN * k);
   if (pet.sleeping) {
-    pet.energy = clamp100(pet.energy + 75 * h);                 // naps are 3x as restful
+    pet.energy = clamp100(pet.energy + SLEEP_REST_PH * h);                 // naps are 3x as restful
     if (pet.energy >= 100 && !g_night && !g_school) pet.sleeping = false;   // night/school: sleep until the schedule says wake
   } else if (pet.stage == STAGE_PET) {                          // a present never gets tired
-    pet.energy = clamp100(pet.energy - 3 * k * h);
+    pet.energy = clamp100(pet.energy - DRAIN_ENERGY * k * h);
     if (pet.energy <= 5) pet.sleeping = true;                   // too tired: collapses into a nap
   }
 
@@ -153,23 +153,37 @@ void pet_tick(uint32_t now) {
   }
 }
 
-void pet_walk(uint32_t steps) { pet.happy = clamp100(pet.happy + steps * 0.05f); }
+float pet_bar_rate(int bar) {
+  const float k = g_school ? SCHOOL_DRAIN : 1.0f;
+  float v = bar == 0 ? pet.full : bar == 1 ? pet.happy : bar == 2 ? pet.energy : pet.clean;
+  float r;
+  if (bar == 2) {
+    if (pet.sleeping) return v >= 100 ? 0 : SLEEP_REST_PH;
+    r = pet.stage == STAGE_PET ? -DRAIN_ENERGY * k : 0;
+  } else {
+    r = -(bar == 0 ? (pet.stage == STAGE_PRESENT ? DRAIN_FOOD_PRESENT : DRAIN_FOOD_PET) : bar == 1 ? DRAIN_FUN : DRAIN_CLEAN) * k;
+    if (pet.sleeping && v <= NIGHT_FLOOR) r = 0;               // asleep: holds at the floor
+  }
+  return r;
+}
+
+void pet_walk(uint32_t steps) { pet.happy = clamp100(pet.happy + steps * STEP_FUN); }
 
 bool pet_feed() {
   pet.sleeping = false;
   if (pet.full >= 98) return false;
-  pet.full = clamp100(pet.full + 25);
+  pet.full = clamp100(pet.full + FEED_PCT);
   return true;
 }
 bool pet_play() {
   pet.sleeping = false;
   if (pet.stage == STAGE_PET && pet.energy < 15) return false;
-  pet.happy = clamp100(pet.happy + 20);
-  if (pet.stage == STAGE_PET) pet.energy = clamp100(pet.energy - 10);   // playing with a present is free
-  pet.full = clamp100(pet.full - 5);
+  pet.happy = clamp100(pet.happy + PLAY_FUN);
+  if (pet.stage == STAGE_PET) pet.energy = clamp100(pet.energy - PLAY_ENERGY);   // playing with a present is free
+  pet.full = clamp100(pet.full - PLAY_FOOD);
   return true;
 }
-void pet_clean() { pet.sleeping = false; pet.clean = 100; pet.happy = clamp100(pet.happy + 3); }
+void pet_clean() { pet.sleeping = false; pet.clean = 100; pet.happy = clamp100(pet.happy + CLEAN_FUN); }
 
 bool pet_toggle_sleep() {
   if (pet.sleeping) { pet.sleeping = false; return true; }

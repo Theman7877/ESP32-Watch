@@ -333,6 +333,15 @@ int main(int argc, char** argv) {
     go(1); shot(N(out, "cal").c_str());
     tap(205 + 52 * 0, 76 + 34 + 46 * 1 + 23); run(200);   // some date
     tap(330, 76 + 34 + 46 * 1 + 23); run(300); shot(N(out, "day").c_str());
+  } else if (sc == "barinfo") {
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    run(1500); pet.full = 62; pet.happy = 40; pet.energy = 35; pet.clean = 80;
+    go(3); run(500);
+    for (int i = 0; i < 4; i++) {
+      tap(60 + (i % 2) * 154 + 40, 30 + (i / 2) * 40); run(500);
+      shot(N(out, std::to_string(i).c_str()).c_str());
+      extern uint8_t sim_btn; sim_btn = 2; run(500);            // BOOT closes it
+    }
   } else if (sc == "autooff") {
     extern int sim_bright;
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);

@@ -475,6 +475,92 @@ void pet_tile_timer(lv_timer_t*) {
   if (lv_tick_get() - lastSave > 30000) { lastSave = lv_tick_get(); pet_save(); }
 }
 
+// ---------------------------------------------------------------- bar info window (tap a bar at the top)
+static void fmt_dur(char* out, size_t n, float hours) {
+  int mins = (int)(hours * 60 + 0.5f);
+  if (mins < 1) snprintf(out, n, "under a minute");
+  else if (mins < 90) snprintf(out, n, "%d min", mins);
+  else if (hours < 48) snprintf(out, n, "%d h %02d min", mins / 60, mins % 60);
+  else snprintf(out, n, "%.1f days", hours / 24.0f);
+}
+static void info_line(lv_obj_t* box, const char* txt, uint32_t col = 0xB4BAC8, const lv_font_t* f = &lv_font_montserrat_16) {
+  lv_obj_t* l = ui_label(box, txt, f, col);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(l, 340);
+  lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+}
+static void open_bar_info(int bar) {
+  close_menu();
+  static const char* names[4] = {"Food", "Fun", "Energy", "Clean"};
+  static const uint32_t cols[4] = {0xFF9F43, 0xFF6B8B, 0xFFD43B, 0x4CC9F0};
+  float v = bar == 0 ? pet.full : bar == 1 ? pet.happy : bar == 2 ? pet.energy : pet.clean;
+  float r = pet_bar_rate(bar);
+  menu = lv_obj_create(petTile);
+  lv_obj_remove_style_all(menu);
+  lv_obj_set_size(menu, 410, 418);
+  lv_obj_set_style_bg_color(menu, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(menu, LV_OPA_COVER, 0);
+  lv_obj_set_flex_flow(menu, LV_FLEX_FLOW_COLUMN);
+  lv_obj_set_flex_align(menu, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+  lv_obj_set_style_pad_all(menu, 14, 0);
+  lv_obj_set_style_pad_top(menu, 24, 0);
+  lv_obj_set_style_pad_row(menu, 8, 0);
+  lv_obj_set_scroll_dir(menu, LV_DIR_VER);
+  lv_obj_set_scrollbar_mode(menu, LV_SCROLLBAR_MODE_OFF);
+  ui_back_register(menu, close_menu);
+  char b[120], d[32];
+  snprintf(b, sizeof b, "%s  %d%%", names[bar], (int)(v + 0.5f));
+  ui_label(menu, b, &lv_font_montserrat_36, cols[bar]);
+
+  // where it is heading
+  if (r < -0.01f) {
+    fmt_dur(d, sizeof d, v / -r);
+    snprintf(b, sizeof b, "Falling %g%% per hour%s.\nEmpty in about %s.", -r, pet_is_school() ? " (School Mode)" : "", d);
+    if (pet.stage == STAGE_PET) { char c[40]; snprintf(c, sizeof c, "\nAt empty it runs away!"); strncat(b, c, sizeof b - strlen(b) - 1); }
+    info_line(menu, b, 0xFFB4A8);
+  } else if (r > 0.01f) {
+    fmt_dur(d, sizeof d, (100 - v) / r);
+    snprintf(b, sizeof b, "Resting: +%g%% per hour.\nFull in about %s.", r, d);
+    info_line(menu, b, 0x9BE3A8);
+  } else if (bar != 2 && pet.sleeping) {
+    snprintf(b, sizeof b, "Asleep: holds steady at %d%% until it wakes.", (int)NIGHT_FLOOR);
+    info_line(menu, b, 0x9EC5FF);
+  } else {
+    info_line(menu, bar == 2 && pet.stage == STAGE_PRESENT ? "A present never gets tired." : "Holding steady.", 0x9BE3A8);
+  }
+  if (pet.stage == STAGE_PRESENT) {
+    snprintf(b, sizeof b, "Keep this at %d%% or more to open the present.", (int)HATCH_MIN);
+    info_line(menu, b, 0xFFE27A);
+  }
+
+  // how to raise it
+  ui_label(menu, "How to raise it", &lv_font_montserrat_18, 0xFFFFFF);
+  if (bar == 0) {
+    int feeds = (int)((100 - v) / FEED_PCT + 0.999f);
+    snprintf(b, sizeof b, "Feed: +%g%% each.\n%d %s to fill it from here.", FEED_PCT, feeds, feeds == 1 ? "feeding" : "feedings");
+    info_line(menu, b);
+    snprintf(b, sizeof b, "Playing uses %g%% food.", PLAY_FOOD); info_line(menu, b, 0x9AA3B5);
+    if (pet.stage == STAGE_PET || pet.stage == STAGE_PRESENT) { snprintf(b, sizeof b, "Wakes up hungry: food starts at %d%%.", (int)NIGHT_FLOOR); info_line(menu, b, 0x9AA3B5); }
+  } else if (bar == 1) {
+    snprintf(b, sizeof b, "Play: +%g%% each.", PLAY_FUN); info_line(menu, b);
+    snprintf(b, sizeof b, "Pet Dash: +%d%% for every treat.", GAME_TREAT_FUN); info_line(menu, b);
+    snprintf(b, sizeof b, "Math Time: +%d%% for every right answer.", GAME_TREAT_FUN); info_line(menu, b);
+    snprintf(b, sizeof b, "Walking: +%g%% per 100 steps.", STEP_FUN * 100); info_line(menu, b);
+    snprintf(b, sizeof b, "A bath: +%g%%.", CLEAN_FUN); info_line(menu, b);
+  } else if (bar == 2) {
+    float mins = (100 - v) / SLEEP_REST_PH * 60.0f;
+    snprintf(b, sizeof b, "Sleep: +%g%% per hour (about 1%% every %d seconds).\nFull from here: about %d min of sleep.", SLEEP_REST_PH, (int)(3600 / SLEEP_REST_PH + 0.5f), (int)(mins + 0.5f));
+    info_line(menu, b);
+    snprintf(b, sizeof b, "Playing uses %g%% energy.\nBelow 15%% it is too tired to play; at 5%% it naps by itself.", PLAY_ENERGY);
+    info_line(menu, b, 0x9AA3B5);
+  } else {
+    snprintf(b, sizeof b, "Clean: back to 100%% in one tap, plus %g%% fun.", CLEAN_FUN);
+    info_line(menu, b);
+  }
+  ui_button(menu, "Close", 300, 46, 0x555B6B, on_menu_close);
+}
+static void on_bar_tap(lv_event_t* e) { if (!eventBusy) open_bar_info((int)(intptr_t)lv_event_get_user_data(e)); }
+
 void pet_tile_build(lv_obj_t* tile) {
   petTile = tile; menu = NULL; card = NULL;
   petArt = NULL; havePres = false;                       // the face pointers are rebuilt by watch_rebuild
@@ -491,6 +577,13 @@ void pet_tile_build(lv_obj_t* tile) {
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(0x20232B), LV_PART_MAIN);
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(cols[i]), LV_PART_INDICATOR);
     lv_bar_set_range(bars[i], 0, 100);
+    lv_obj_t* hit = lv_obj_create(tile);                 // tap a bar for its details
+    ui_plain(hit);
+    lv_obj_set_size(hit, 156, 42);
+    lv_obj_set_pos(hit, x - 6, y - 4);
+    lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(hit, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(hit, on_bar_tap, LV_EVENT_CLICKED, (void*)(intptr_t)i);
   }
   if (pet.stage == STAGE_PRESENT) {                 // hatching needs every bar at or above the 90% tick
     for (int i = 0; i < 4; i++) {
