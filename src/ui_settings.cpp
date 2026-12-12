@@ -130,6 +130,14 @@ static void kid_done(const char* name) {
   if (name) { kid_set_name(name); ui_rebuild_face(); }
   build_list();
 }
+static void pet_name_done(const char* name) {
+  if (name) pet_set_name(name);
+  build_list();
+}
+static void page_petname() {
+  if (pet.stage != STAGE_PET) return;                       // only a hatched pet has a name
+  ui_name_editor(tileRef, "Rename your pet", pet.type, pet.name, pet_name_done);
+}
 static void page_kid() { ui_name_editor(tileRef, "What's your name?", PET_COUNT, kid_name(), kid_done); }
 
 // ---------------------------------------------------------------- Brightness
@@ -476,10 +484,11 @@ static void build_list() {
   rowHost = lst;
   row(10,  "Date & Time", a, page_datetime, 56);
   row(72,  "My name",     kid_name()[0] ? kid_name() : "Not set", page_kid, 56);
-  row(134, "Watch face",  ui_face_style() ? "Pet" : "Analog", page_face, 56);
-  row(196, "Days Until",  "", page_days, 56);
-  row(258, "Brightness",  c, page_brightness, 56);
-  row(320, "Sound",       d, page_sound, 56);
+  row(134, "Pet name",    pet.stage == STAGE_PET ? pet.name : "No pet yet", page_petname, 56);
+  row(196, "Watch face",  ui_face_style() ? "Pet" : "Analog", page_face, 56);
+  row(258, "Days Until",  "", page_days, 56);
+  row(320, "Brightness",  c, page_brightness, 56);
+  row(382, "Sound",       d, page_sound, 56);
   {                                                       // quick on/off switch right in the list
     lv_obj_t* r = lv_obj_get_child(lst, -1);
     lv_obj_delete(lv_obj_get_child(r, 2));                // the "On"/"Off" text
@@ -495,9 +504,9 @@ static void build_list() {
       pet_settings_save();
     }, LV_EVENT_VALUE_CHANGED, NULL);
   }
-  row(382, "Pets",        e, page_pets, 56);
+  row(444, "Pets",        e, page_pets, 56);
   { char g[16]; if (math_grade() == 0) snprintf(g, sizeof g, "K"); else snprintf(g, sizeof g, "Grade %d", math_grade());
-    row(444, "Math Game", g, page_math, 56); }
+    row(506, "Math Game", g, page_math, 56); }
   rowHost = NULL;
 }
 

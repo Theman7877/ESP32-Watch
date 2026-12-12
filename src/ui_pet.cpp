@@ -92,7 +92,7 @@ static void pet_refresh() {
     lv_bar_set_value(hatchBar, pet_hatch_pct(), LV_ANIM_ON);
     lv_label_set_text_fmt(hatchPct, "%d%%", pet_hatch_pct());
   } else if (pet.stage == STAGE_PET) {
-    char b[48]; snprintf(b, sizeof b, "%s the %s " LV_SYMBOL_EDIT, pet.name, pet_species(pet.type));
+    char b[48]; snprintf(b, sizeof b, "%s the %s", pet.name, pet_species(pet.type));
     lv_label_set_text(titleLbl, b);
     if (pet_life_days()) lv_label_set_text_fmt(subLbl, "Day %d of %d", pet_day(), pet_life_days());
     else lv_label_set_text_fmt(subLbl, "Day %d", pet_day());
@@ -283,20 +283,6 @@ static void act_play(lv_event_t*) {
   eventBusy = true;                                        // hold hatch/run-away cards until the game is closed
   ui_game_open(petTile, game_exit);
   pet_refresh();
-}
-
-static void renamed(const char* name) {
-  eventBusy = false;
-  if (name) {
-    pet_set_name(name); pet_refresh();
-    char b[64]; snprintf(b, sizeof b, kid_name()[0] ? "Great name, %s!" : "Great name!", kid_name());
-    show_toast(b);
-  }
-}
-static void on_title_tap(lv_event_t*) {                    // tap the name to rename the pet
-  if (eventBusy || pet.stage != STAGE_PET) return;
-  eventBusy = true;
-  ui_name_editor(petTile, "Rename your pet", pet.type, pet.name, renamed);
 }
 
 static void act_pet(lv_event_t*) {
@@ -567,20 +553,22 @@ void pet_tile_build(lv_obj_t* tile) {
   static const char* names[4] = {"Food", "Fun", "Energy", "Clean"};
   static const uint32_t cols[4] = {0xFF9F43, 0xFF6B8B, 0xFFD43B, 0x4CC9F0};
   for (int i = 0; i < 4; i++) {
-    int x = 54 + (i % 2) * 154, y = 20 + (i / 2) * 40;
+    int x = 54 + (i % 2) * 154, y = 10 + (i / 2) * 46;
     lv_obj_t* l = ui_label(tile, names[i], &lv_font_montserrat_14, 0x9AA3B5);
     lv_obj_set_pos(l, x, y);
     barLbl[i] = l;
     bars[i] = lv_bar_create(tile);
-    lv_obj_set_size(bars[i], 144, 10);
+    lv_obj_set_size(bars[i], 144, 18);
     lv_obj_set_pos(bars[i], x, y + 19);
+    lv_obj_set_style_radius(bars[i], 9, LV_PART_MAIN);
+    lv_obj_set_style_radius(bars[i], 9, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(0x20232B), LV_PART_MAIN);
     lv_obj_set_style_bg_color(bars[i], lv_color_hex(cols[i]), LV_PART_INDICATOR);
     lv_bar_set_range(bars[i], 0, 100);
     lv_obj_t* hit = lv_obj_create(tile);                 // tap a bar for its details
     ui_plain(hit);
-    lv_obj_set_size(hit, 156, 42);
-    lv_obj_set_pos(hit, x - 6, y - 4);
+    lv_obj_set_size(hit, 152, 46);
+    lv_obj_set_pos(hit, x - 8, y - 4);
     lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(hit, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_event_cb(hit, on_bar_tap, LV_EVENT_CLICKED, (void*)(intptr_t)i);
@@ -589,19 +577,16 @@ void pet_tile_build(lv_obj_t* tile) {
     for (int i = 0; i < 4; i++) {
       lv_obj_t* tk = lv_obj_create(tile);
       ui_plain(tk);
-      lv_obj_set_size(tk, 3, 18);
+      lv_obj_set_size(tk, 3, 24);
       lv_obj_set_style_bg_color(tk, lv_color_hex(0xFFFFFF), 0);
       lv_obj_set_style_bg_opa(tk, LV_OPA_COVER, 0);
       lv_obj_set_style_radius(tk, 1, 0);
       lv_obj_remove_flag(tk, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_set_pos(tk, 54 + (i % 2) * 154 + (int)(144 * 0.9f) - 1, 20 + (i / 2) * 40 + 15);
+      lv_obj_set_pos(tk, 54 + (i % 2) * 154 + (int)(144 * 0.9f) - 1, 10 + (i / 2) * 46 + 16);
     }
   }
   titleLbl = ui_label(tile, "", &lv_font_montserrat_24, 0xFFFFFF);
   lv_obj_align(titleLbl, LV_ALIGN_TOP_MID, 0, 98);
-  lv_obj_add_flag(titleLbl, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_set_ext_click_area(titleLbl, 14);
-  lv_obj_add_event_cb(titleLbl, on_title_tap, LV_EVENT_CLICKED, NULL);
   subLbl = ui_label(tile, "", &lv_font_montserrat_14, 0x9AA3B5);
   lv_obj_align(subLbl, LV_ALIGN_TOP_MID, 0, 410);
   hatchBar = hatchPct = hatchHint = NULL;

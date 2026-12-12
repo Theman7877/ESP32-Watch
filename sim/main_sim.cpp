@@ -338,7 +338,7 @@ int main(int argc, char** argv) {
     run(1500); pet.full = 62; pet.happy = 40; pet.energy = 35; pet.clean = 80;
     go(3); run(500);
     for (int i = 0; i < 4; i++) {
-      tap(60 + (i % 2) * 154 + 40, 30 + (i / 2) * 40); run(500);
+      tap(60 + (i % 2) * 154 + 40, 36 + (i / 2) * 46); run(500);
       shot(N(out, std::to_string(i).c_str()).c_str());
       extern uint8_t sim_btn; sim_btn = 2; run(500);            // BOOT closes it
     }
