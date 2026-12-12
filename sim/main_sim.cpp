@@ -315,8 +315,8 @@ int main(int argc, char** argv) {
   } else if (sc == "end") {
     sim_set_time(9, 0, 0);
     pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); pet.tricks = 0x0B; ui_start(); run(600); go(3);
-    ff(5 * 86400 + 7200, true); run(1500); shot(N(out, "grown0").c_str()); run(900); shot(N(out, "grown1").c_str());
-    printf("stage after 5 days = %d\n", pet.stage);
+    psettings.growDays = 7; ff(7 * 86400 + 7200, true); run(1500); shot(N(out, "grown0").c_str()); run(900); shot(N(out, "grown1").c_str());
+    printf("stage after 7 days = %d\n", pet.stage);
   } else if (sc == "away") {
     sim_set_time(9, 0, 0);
     pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600); go(3);

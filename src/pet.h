@@ -20,7 +20,7 @@ struct PetSettings {
   uint8_t version;       // layout marker
   uint8_t bedHour;       // 0..23, when it goes to bed (default 20 = 8 PM)
   uint8_t sleepHours;    // 1..12
-  uint8_t growDays;      // 3, 5, or 0 = never grows up
+  uint8_t growDays;      // 3, 5, 7, or 0 = never grows up
   uint8_t schoolOn;      // School Mode: naps during the day, quiet, reduced needs
   uint8_t schoolStart;   // hour 0..23
   uint8_t schoolEnd;     // hour 1..24 (exclusive)

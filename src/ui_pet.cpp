@@ -384,18 +384,18 @@ static void show_graduation() {
   snd_play(SND_GROWN);
   goto_pet_tile();
   act_begin();
-  char title[48], body[240], tricks[120] = "";
-  for (int i = 0; i < TRICK_COUNT; i++) if (pet_knows((Trick)i)) {
-    if (tricks[0]) strncat(tricks, ", ", sizeof tricks - strlen(tricks) - 1);
-    strncat(tricks, trick_name((Trick)i), sizeof tricks - strlen(tricks) - 1);
-  }
+  char title[48], body[240], extra[48] = "";
+  int nt = 0;
+  for (int i = 0; i < TRICK_COUNT; i++) if (pet_knows((Trick)i)) nt++;
+  if (nt) snprintf(extra, sizeof extra, "\nIt learned %d trick%s!", nt, nt == 1 ? "" : "s");
   snprintf(title, sizeof title, "%s grew up!", pet.name);
-  char cong[40] = "";
-  if (kid_name()[0]) snprintf(cong, sizeof cong, "Congrats %s! ", kid_name());
-  snprintf(body, sizeof body, "%sAfter %d wonderful days it is off on its own adventure.%s%s",
-           cong, pet_life_days(), tricks[0] ? "\nTricks learned: " : "", tricks);
+  char thanks[48] = "Thank you for raising me!";
+  if (kid_name()[0]) snprintf(thanks, sizeof thanks, "Thank you for raising me, %s!", kid_name());
+  snprintf(body, sizeof body, "%s After %d days of love and care, I'm off into the world.%s", thanks, pet_life_days(), extra);
   art_grow(petArt);
   art_confetti(fx, tile_cx(), 250, 40);
+  lv_timer_t* ct = lv_timer_create([](lv_timer_t*) { if (fx) art_confetti(fx, tile_cx(), 250, 30); }, 900, NULL);
+  lv_timer_set_repeat_count(ct, 2);
   make_card(title, body, "Wave goodbye", on_leave, 0x2E9E5B);
 }
 

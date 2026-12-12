@@ -39,7 +39,7 @@ void pet_settings_load() {
   hw_store_read("kidname", g_kid, sizeof g_kid); g_kid[sizeof g_kid - 1] = 0;
   PetSettings s;
   if (hw_store_read("psettings2", &s, sizeof(s)) && s.version == 2 && s.bedHour <= 23 &&
-      s.sleepHours >= 1 && s.sleepHours <= 12 && (s.growDays == 3 || s.growDays == 5 || s.growDays == 0) &&
+      s.sleepHours >= 1 && s.sleepHours <= 12 && (s.growDays == 3 || s.growDays == 5 || s.growDays == 7 || s.growDays == 0) &&
       s.schoolStart <= 23 && s.schoolEnd >= 1 && s.schoolEnd <= 24 && s.volume >= 10 && s.volume <= 100) psettings = s;
 }
 const char* kid_name() { return g_kid; }

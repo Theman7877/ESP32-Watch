@@ -364,15 +364,15 @@ static void page_game() {
 }
 
 // ---------------------------------------------------------------- Pets (sub-menu)
-static lv_obj_t* growBtn[3];
+static lv_obj_t* growBtn[4];
 static lv_obj_t* newPetLbl;
 static uint32_t armedAt = 0;
 static void page_pets();
 static void row(int y, const char* name, const char* value, void (*fn)(), int h = 68);
 
-static const int GROW_OPTS[3] = {3, 5, 0};
+static const int GROW_OPTS[4] = {3, 5, 7, 0};
 static void refresh_grow() {
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     bool on = psettings.growDays == GROW_OPTS[i];
     lv_obj_set_style_bg_color(growBtn[i], lv_color_hex(on ? 0x2E9E5B : 0x23262F), 0);
     lv_obj_set_style_text_color(lv_obj_get_child(growBtn[i], 0), lv_color_hex(on ? 0xFFFFFF : 0x9AA3B5), 0);
@@ -407,10 +407,10 @@ static void page_pets() {
   tileRef = save;
   lv_obj_t* l2 = ui_label(p, "Time to grow", &lv_font_montserrat_20, 0xFFFFFF);
   lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 40, 278);
-  static const char* names[3] = {"3 days", "5 days", "Never"};
-  for (int i = 0; i < 3; i++) {
-    growBtn[i] = ui_button(p, names[i], 102, 46, 0x23262F, on_grow, (void*)(intptr_t)i);
-    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 112, 308);
+  static const char* names[4] = {"3 days", "5 days", "7 days", "Never"};
+  for (int i = 0; i < 4; i++) {
+    growBtn[i] = ui_button(p, names[i], 76, 46, 0x23262F, on_grow, (void*)(intptr_t)i);
+    lv_obj_align(growBtn[i], LV_ALIGN_TOP_LEFT, 40 + i * 82, 308);
   }
   refresh_grow();
   lv_obj_t* nb = ui_button(p, "", 320, 52, 0x8E2A2A, on_new_pet);
