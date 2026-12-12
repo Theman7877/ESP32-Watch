@@ -120,8 +120,19 @@ WTime hw_now() {
   return w;
 }
 uint32_t hw_epoch() { WTime w = hw_now(); return toEpoch(w.y, w.mo, w.d, w.h, w.mi, w.s); }
+static bool clockLost = false;
+static uint32_t lastTimeMs = 0;
+bool hw_clock_lost() { return clockLost; }
+static void saveLastTime() {
+  if (!rtcOk || clockLost) return;
+  uint32_t e = hw_epoch();
+  prefs.putUInt("lasttime", e);
+
+}
 void hw_set_time(int y, int mo, int d, int h, int mi, int s) {
   if (rtcOk) rtc.setDateTime(y, mo, d, h, mi, s);
+  clockLost = false;
+  saveLastTime();
 }
 
 static void seedRtcFromBuildTime() {
@@ -163,7 +174,14 @@ void hw_init() {
                                 Arduino_IIC_Touch::Device_Mode::TOUCH_POWER_MONITOR);
 
   rtcOk = rtc.begin(Wire, IIC_SDA, IIC_SCL);
-  if (rtcOk && rtc.getDateTime().getYear() < 2025) seedRtcFromBuildTime();
+  if (rtcOk && rtc.getDateTime().getYear() < 2025) {          // the clock chip lost power (battery ran flat): start from the last time we knew
+    uint32_t last = prefs.getUInt("lasttime", 0);
+    if (last > 1700000000UL) {
+      time_t e = (time_t)last; struct tm tv; gmtime_r(&e, &tv);
+      rtc.setDateTime(tv.tm_year + 1900, tv.tm_mon + 1, tv.tm_mday, tv.tm_hour, tv.tm_min, tv.tm_sec);
+    } else seedRtcFromBuildTime();
+    clockLost = true;                                          // the UI asks the user to set the real time
+  }
 
   imuOk = imu.begin(Wire, QMI8658_L_SLAVE_ADDRESS, IIC_SDA, IIC_SCL);
   if (imuOk) {
@@ -237,6 +255,8 @@ void hw_loop() {
     lastPmuMs = now ? now : 1;
     if (pmuOk) { battPct = pmu.isBatteryConnect() ? pmu.getBatteryPercent() : -1; charging = pmu.isCharging(); }
   }
+
+  if (rtcOk && !clockLost && now - lastTimeMs >= 600000) { lastTimeMs = now; saveLastTime(); }   // remember the time for after a dead battery
 
   // new day -> reset steps
   WTime t = hw_now();

@@ -13,6 +13,7 @@ void    ui_set_brightness(uint8_t v);
 void    ui_refresh_clock();
 void    ui_build_calendar(lv_obj_t* tile);
 void    ui_build_days(lv_obj_t* tile);
+void    ui_settings_datetime();           // open Settings > Date & Time directly
 void    ui_goto_days();                  // jump to the Days Until screen
 void    ui_days_config();
 void    ui_days_reset();                 // back to the plain list                // open its "what to show" picker

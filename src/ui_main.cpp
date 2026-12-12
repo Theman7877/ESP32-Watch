@@ -150,6 +150,28 @@ static void on_indev(lv_event_t* e) {
   }
 }
 
+static lv_obj_t* clockAsk;
+static void clock_ask_close() { if (clockAsk) { lv_obj_delete(clockAsk); clockAsk = NULL; } }
+static void clock_ask_set(lv_event_t*) { clock_ask_close(); ui_goto_tile(TILE_SET); ui_settings_datetime(); }
+static void clock_ask_later(lv_event_t*) { clock_ask_close(); }
+static void clock_ask_open() {                       // the clock chip lost power: ask for the real time
+  clockAsk = lv_obj_create(lv_layer_top());
+  ui_plain(clockAsk);
+  lv_obj_set_size(clockAsk, 410, 502);
+  lv_obj_set_style_bg_color(clockAsk, lv_color_hex(0x000000), 0);
+  lv_obj_set_style_bg_opa(clockAsk, LV_OPA_COVER, 0);
+  lv_obj_t* t = ui_label(clockAsk, "Clock was reset", &lv_font_montserrat_32, 0xFFD43B);
+  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 90);
+  lv_obj_t* m = ui_label(clockAsk, "The battery ran out, so the\nwatch lost the time.\nPlease set it.", &lv_font_montserrat_20, 0xFFFFFF);
+  lv_obj_set_style_text_align(m, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(m, LV_ALIGN_TOP_MID, 0, 160);
+  lv_obj_t* a = ui_button(clockAsk, "Set time", 300, 64, 0x2E9E5B, clock_ask_set);
+  lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 290);
+  lv_obj_t* b = ui_button(clockAsk, "Later", 300, 56, 0x3A3F4C, clock_ask_later);
+  lv_obj_align(b, LV_ALIGN_TOP_MID, 0, 370);
+  ui_back_register(clockAsk, clock_ask_close);
+}
+
 void ui_start() {
   static bool hooked = false;
   if (!hooked) {
@@ -158,4 +180,5 @@ void ui_start() {
     if (in) { lv_indev_add_event_cb(in, on_indev, LV_EVENT_PRESSED, NULL); lv_indev_add_event_cb(in, on_indev, LV_EVENT_RELEASED, NULL); }
   }
   if (pet.stage != STAGE_NONE) ui_show_main(); else ui_show_picker();
+  if (hw_clock_lost()) clock_ask_open();
 }

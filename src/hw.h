@@ -11,6 +11,7 @@ void     hw_loop();                 // poll IMU / PMU / serial; call often
 WTime    hw_now();
 uint32_t hw_epoch();                // seconds, RTC-based (UTC math only)
 void     hw_set_time(int y, int mo, int d, int h, int mi, int s);
+bool     hw_clock_lost();   // the clock chip lost power (battery went flat): time is only a guess until the user sets it
 int      hw_battery_pct();          // 0..100, -1 if unknown
 bool     hw_charging();
 void     hw_brightness(uint8_t v);  // 0..255

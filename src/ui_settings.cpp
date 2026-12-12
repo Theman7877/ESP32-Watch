@@ -123,6 +123,8 @@ static void page_datetime() {
   lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 270);
 }
 
+void ui_settings_datetime() { page_datetime(); }
+
 // ---------------------------------------------------------------- Kid's name
 static void kid_done(const char* name) {
   if (name) { kid_set_name(name); ui_rebuild_face(); }

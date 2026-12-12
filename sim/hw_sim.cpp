@@ -1,3 +1,4 @@
+#include <stdlib.h>
 // Host-side stand-in for hw.cpp so the UI can be rendered on a PC.
 #include "../src/hw.h"
 #include <map>
@@ -53,3 +54,5 @@ int sim_tones = 0;
 void hw_tones(const uint16_t* f, const uint16_t* ms, int n, int vol) { sim_tones++; printf("SND first=%d n=%d vol=%d\n", n ? f[0] : 0, n, vol); }
 float sim_tiltv = 0; float sim_tilt = 0;
 float hw_tilt() { return sim_tiltv; }
+
+bool hw_clock_lost() { return getenv("CLOCKLOST") != NULL; }
