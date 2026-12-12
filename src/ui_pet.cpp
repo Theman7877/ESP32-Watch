@@ -387,7 +387,7 @@ static void show_graduation() {
   char title[48], body[240], extra[48] = "";
   int nt = 0;
   for (int i = 0; i < TRICK_COUNT; i++) if (pet_knows((Trick)i)) nt++;
-  if (nt) snprintf(extra, sizeof extra, "\nIt learned %d trick%s!", nt, nt == 1 ? "" : "s");
+  if (nt) snprintf(extra, sizeof extra, "\nI learned %d trick%s!", nt, nt == 1 ? "" : "s");
   snprintf(title, sizeof title, "%s grew up!", pet.name);
   char thanks[48] = "Thank you for raising me!";
   if (kid_name()[0]) snprintf(thanks, sizeof thanks, "Thank you for raising me, %s!", kid_name());
