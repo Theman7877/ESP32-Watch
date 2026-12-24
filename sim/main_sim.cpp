@@ -342,6 +342,19 @@ int main(int argc, char** argv) {
       shot(N(out, std::to_string(i).c_str()).c_str());
       extern uint8_t sim_btn; sim_btn = 2; run(500);            // BOOT closes it
     }
+  } else if (sc == "jacks") {
+    extern uint16_t sim_jackbumps; extern float sim_motion;
+    sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);
+    go(3); run(500);
+    tap(154, 466); run(500); shot(N(out, "choose").c_str());
+    tap(205, 301); run(500); shot(N(out, "start").c_str());
+    tap(205, 421); run(400);                                   // Start
+    run(1200); shot(N(out, "count").c_str());
+    run(2500);
+    for (int i = 0; i < 25; i++) { sim_jackbumps += 2; sim_motion = 1.1f; run(400); }
+    shot(N(out, "run").c_str());
+    tap(205, 430); run(600); shot(N(out, "result").c_str());
+    printf("fun=%.0f energy=%.0f\n", pet.happy, pet.energy);
   } else if (sc == "autooff") {
     extern int sim_bright;
     sim_set_time(14, 0, 0); pet_adopt(type, hw_epoch()); pet_hatch(hw_epoch()); ui_start(); run(600);

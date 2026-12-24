@@ -35,4 +35,10 @@ size_t   hw_store_read_prefix(const char* key, void* buf, size_t len);
 // whatever is playing. volume 0..100. Mute/quiet rules live in sound.cpp, not here.
 #define HW_TONES_MAX 16
 void     hw_tones(const uint16_t* freq, const uint16_t* ms, int n, int volume);
+// Jumping jacks: sensitivity 0 low / 1 medium / 2 high. A "bump" is one landing; two bumps = one jack. Steps are paused meanwhile.
+void     hw_jacks_begin(uint8_t sensitivity);
+void     hw_jacks_end();
+uint16_t hw_jacks();
+uint16_t hw_jack_bumps();
+float    hw_motion();             // recent peak of movement strength (about 0..2), for a live meter
 float    hw_tilt();               // wrist roll: -1 (left) .. +1 (right), smoothed; 0 when flat

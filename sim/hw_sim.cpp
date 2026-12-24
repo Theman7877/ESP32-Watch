@@ -56,3 +56,10 @@ float sim_tiltv = 0; float sim_tilt = 0;
 float hw_tilt() { return sim_tiltv; }
 
 bool hw_clock_lost() { return getenv("CLOCKLOST") != NULL; }
+
+static bool jOn = false; uint16_t sim_jackbumps = 0; float sim_motion = 0;
+void hw_jacks_begin(uint8_t) { jOn = true; sim_jackbumps = 0; }
+void hw_jacks_end() { jOn = false; }
+uint16_t hw_jacks() { return sim_jackbumps / 2; }
+uint16_t hw_jack_bumps() { return sim_jackbumps; }
+float hw_motion() { return sim_motion; }

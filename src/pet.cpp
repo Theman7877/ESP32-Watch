@@ -229,6 +229,14 @@ void pet_math_end() {
   pet.energy = pet.energy - 3 < floor ? floor : pet.energy - 3;
   pet_save();
 }
+void pet_jacks_end(int jacks) {
+  int fun = jacks / 2; if (fun > 30) fun = 30;            // +1 fun per 2 jacks, up to 30
+  pet.happy = clamp100(pet.happy + fun);
+  float floor = pet.energy < 12 ? pet.energy : 12;
+  float cost = jacks >= 10 ? 5.0f : 0.0f;
+  pet.energy = pet.energy - cost < floor ? floor : pet.energy - cost;
+  pet_save();
+}
 void pet_game_end() {
   float floor = pet.energy < 12 ? pet.energy : 12;        // never tired enough to run away
   pet.energy = pet.energy - 8 < floor ? floor : pet.energy - 8;

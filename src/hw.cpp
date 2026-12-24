@@ -85,6 +85,17 @@ static int battPct = -1; static bool charging = false;
 static float tiltVal = 0, lastAx = 0, lastAy = 0, lastAz = 0;
 float hw_tilt() { return tiltVal; }
 
+// Jumping jacks: while the game runs, each landing "bump" is detected here (125 Hz) and two bumps make one jack.
+static bool jackOn = false, jackArmed = true;
+static uint8_t jackSens = 1;
+static uint32_t jackBumps = 0, jackLastMs = 0;
+static float jackMotion = 0;
+void hw_jacks_begin(uint8_t sens) { jackSens = sens > 2 ? 1 : sens; jackBumps = 0; jackMotion = 0; jackLastMs = 0; jackArmed = true; jackOn = true; }
+void hw_jacks_end() { jackOn = false; }
+uint16_t hw_jacks() { return (uint16_t)(jackBumps / 2); }
+uint16_t hw_jack_bumps() { return (uint16_t)jackBumps; }
+float hw_motion() { return jackMotion; }
+
 static void pollSteps() {
   if (!imuOk || !imu.getDataReady()) return;
   float x, y, z;
@@ -96,6 +107,14 @@ static void pollSteps() {
   lpMag  += (mag - lpMag) * 0.35f;             // light smoothing
   float n = (lpMag - avgMag) / (avgMag > 0.01f ? avgMag : 1.0f);
   uint32_t now = millis();
+  if (jackOn) {
+    static const float HI[3] = {0.9f, 0.6f, 0.4f};         // Low / Medium / High sensitivity
+    float hi = HI[jackSens];
+    jackMotion = n > jackMotion ? n : jackMotion * 0.97f;
+    if (jackArmed && n > hi && now - jackLastMs > 250) { jackBumps++; jackLastMs = now; jackArmed = false; }
+    else if (n < hi * 0.4f) jackArmed = true;
+    return;                                                // jumping is not walking: no steps while the game runs
+  }
   if (armed && n > 0.12f && now - lastStepMs > 280) { steps++; lastStepMs = now; armed = false; }
   else if (n < 0.03f) armed = true;
 }
@@ -275,6 +294,8 @@ void hw_loop() {
       Serial.println("clock set");
     } else if (l[0] == 'A') {                                    // "A": print accelerometer (to check tilt direction)
       Serial.printf("accel x=%.2f y=%.2f z=%.2f tilt=%.2f\n", lastAx, lastAy, lastAz, tiltVal);
+    } else if (l[0] == 'J') {                                    // "J": jumping-jack detector state (to tune the thresholds)
+      Serial.printf("jacks=%u bumps=%u motion=%.2f\n", (unsigned)hw_jacks(), (unsigned)hw_jack_bumps(), hw_motion());
     } else if (l[0] == 'B') {                                    // "B": play a test melody (speaker check)
       static const uint16_t f[] = {523, 659, 784, 1047}, ms[] = {120, 120, 120, 220};
       hw_tones(f, ms, 4, 60);

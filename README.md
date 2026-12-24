@@ -52,3 +52,9 @@ that day. Old Days Until birthdays are migrated on first boot (NVS key "events",
 Play now asks Pet Dash or Math Time. Math Time is 10 multiple-choice questions while the pet sits on screen blinking and
 "thinking"; it cheers on right answers (+Fun each) and looks puzzled on wrong ones (the right answer shows in green).
 Grade level (K-8) is in Settings > Math Game and drives the question types (K counting/adding up to grade 8 equations and roots). Key "mathgrade".
+
+## Jumping Jacks
+Play > Jumping Jacks: hold the watch in one hand and do jumping jacks (3-2-1 countdown, then the pet hops with every jack).
+`hw_jacks()` in hw.cpp counts landing "bumps" from the accelerometer (125 Hz, steps are paused meanwhile); two bumps = one jack.
+Sensitivity Low/Medium/High (keys "jacksens", best score "jackbest") sets the bump threshold. It ends on Finish, after 15 s without a jack,
+or after 10 minutes. Every 2 jacks add 1 Fun (max +30); 10+ jacks cost the pet a little Energy. Serial command `J` prints bumps/motion to tune the thresholds.
